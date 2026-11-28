@@ -2175,8 +2175,11 @@ select.form-select {
     width: 100%;
   }
 
-  .timetable-header-row,
-  .timetable-row {
+  .timetable-header-row {
     grid-template-columns: 180px repeat(14, minmax(0, 1fr));
+  }
+
+  .timetable-row {
+    grid-template-columns: 180px minmax(0, 1fr);
   }
 }
