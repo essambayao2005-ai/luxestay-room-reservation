@@ -99,3 +99,32 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+
+
+// ---------------------------------------------------------------------------
+// 4. Adaptive <select> Width Helper (prevents arrow overlap on any option)
+// ---------------------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  document.querySelectorAll('select.form-select').forEach((sel) => {
+    // Skip selects inside full-width form columns unless they are toolbar selects
+    if (sel.closest('.row') && !sel.closest('.toolbar-search') && !sel.classList.contains('w-auto')) {
+      return;
+    }
+    const style = window.getComputedStyle(sel);
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    let maxTextWidth = 0;
+    Array.from(sel.options).forEach((opt) => {
+      const w = ctx.measureText(opt.text).width;
+      if (w > maxTextWidth) maxTextWidth = w;
+    });
+    if (maxTextWidth > 0) {
+      // Reserve left padding (14px) + right arrow space (2.75rem = 44px) + 8px buffer
+      const needed = Math.ceil(maxTextWidth + 66);
+      sel.style.minWidth = `min(${needed}px, 100%)`;
+    }
+  });
+});

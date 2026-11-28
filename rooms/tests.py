@@ -1306,3 +1306,48 @@ class CheckDataCommandTests(TestCase):
         # Strictly read-only: counts unchanged
         counts_after = (Room.objects.count(), Reservation.objects.count(), User.objects.count(), Profile.objects.count())
         self.assertEqual(counts_before, counts_after)
+
+
+class ReservePageRoomImageTests(TestCase):
+    """Tests for the room photo and placeholder on /reserve/<room_id>/."""
+
+    def test_reserve_page_renders_image_or_placeholder(self):
+        """Reserve page renders <img> when room has an image, and placeholder when it does not."""
+        import io
+        import shutil
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from django.urls import reverse
+        from PIL import Image
+
+        user = User.objects.create_user(username='img_tester', password='pass')
+        self.client.force_login(user)
+
+        # 1. Room without image -> placeholder
+        no_img_room = Room.objects.create(
+            name='Plain Room', building='Main', room_type='lecture', capacity=20
+        )
+        resp_no_img = self.client.get(reverse('rooms:reservation_create', args=[no_img_room.pk]))
+        self.assertEqual(resp_no_img.status_code, 200)
+        html_no_img = resp_no_img.content.decode()
+        self.assertIn('reserve-room-placeholder', html_no_img)
+        self.assertNotIn('reserve-room-thumb', html_no_img)
+
+        # 2. Room with image -> <img> with room.image.url
+        tmp_media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                buf = io.BytesIO()
+                Image.new('RGB', (16, 10)).save(buf, format='PNG')
+                img_file = SimpleUploadedFile('thumb.png', buf.getvalue(), content_type='image/png')
+                with_img_room = Room.objects.create(
+                    name='Photo Room', building='IT', room_type='laboratory', capacity=30, image=img_file
+                )
+                resp_img = self.client.get(reverse('rooms:reservation_create', args=[with_img_room.pk]))
+                self.assertEqual(resp_img.status_code, 200)
+                html_img = resp_img.content.decode()
+                self.assertIn('reserve-room-thumb', html_img)
+                self.assertIn(with_img_room.image.url, html_img)
+        finally:
+            shutil.rmtree(tmp_media, ignore_errors=True)

@@ -45,8 +45,8 @@
   <!-- Reservations Table or Empty State -->
   {% if reservations %}
   <div class="glass-card p-0 overflow-hidden">
-    <div class="table-responsive">
-      <table class="custom-table mb-0">
+    <div>
+      <table class="custom-table responsive-table mb-0">
         <thead>
           <tr>
             <th>Room</th>
@@ -60,37 +60,37 @@
         <tbody>
           {% for res in reservations %}
           <tr>
-            <td>
+            <td data-label="Room">
               <div class="fw-semibold text-ink">{{ res.room.name }}</div>
               <div class="text-small text-charcoal">{{ res.room.building }}</div>
             </td>
-            <td class="tabular-nums">
+            <td data-label="Date & Time" class="tabular-nums">
               <div class="fw-semibold text-ink">{{ res.reservation_date|date:"M j, Y" }}</div>
               <div class="text-small text-charcoal">
                 {{ res.start_time|time:"g:i A" }} – {{ res.end_time|time:"g:i A" }}
               </div>
             </td>
-            <td>
-              <div class="text-ink">{{ res.purpose }}</div>
+            <td data-label="Purpose">
+              <div class="text-ink text-clamp-2" title="{{ res.purpose }}">{{ res.purpose }}</div>
               <div class="text-small text-charcoal tabular-nums">
                 <i class="bi bi-people"></i> {{ res.num_attendees }} attendee{{ res.num_attendees|pluralize }}
               </div>
             </td>
-            <td>
+            <td data-label="Status">
               <span class="status-pill status-{{ res.status }}">
                 {{ res.get_status_display }}
               </span>
             </td>
-            <td>
+            <td data-label="Admin Remarks">
               {% if res.admin_remarks %}
-                <span class="text-small text-ink">{{ res.admin_remarks }}</span>
+                <span class="text-small text-ink text-clamp-2" title="{{ res.admin_remarks }}">{{ res.admin_remarks }}</span>
               {% else %}
                 <span class="text-small text-charcoal">—</span>
               {% endif %}
             </td>
-            <td class="text-end">
+            <td data-label="Actions" class="text-end td-actions">
               {% if res.status == 'pending' %}
-              <div class="d-inline-flex gap-2">
+              <div class="table-actions-group">
                 <a href="{% url 'rooms:reservation_edit' res.pk %}"
                    class="btn btn-sm btn-secondary"
                    title="Edit reservation">

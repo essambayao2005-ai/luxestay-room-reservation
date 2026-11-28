@@ -65,8 +65,8 @@
   <!-- Users Table -->
   {% if users %}
   <div class="glass-card p-0 overflow-hidden">
-    <div class="table-responsive">
-      <table class="custom-table mb-0">
+    <div>
+      <table class="custom-table responsive-table mb-0">
         <thead>
           <tr>
             <th>User</th>
@@ -80,7 +80,7 @@
         <tbody>
           {% for u in users %}
           <tr>
-            <td>
+            <td data-label="User">
               <div class="fw-semibold text-ink">
                 {{ u.get_full_name|default:u.username }}
                 {% if u.is_superuser %}
@@ -91,8 +91,8 @@
               </div>
               <div class="text-small text-charcoal">@{{ u.username }}</div>
             </td>
-            <td class="text-small text-ink">{{ u.email|default:"—" }}</td>
-            <td>
+            <td data-label="Email" class="text-small text-ink">{{ u.email|default:"—" }}</td>
+            <td data-label="User Type & College">
               {% if u.safe_profile %}
                 <div class="text-ink">{{ u.safe_profile.get_user_type_display }}</div>
                 <div class="text-small text-charcoal">{{ u.safe_profile.college_department|default:"—" }}</div>
@@ -100,19 +100,19 @@
                 <span class="text-small text-charcoal">No profile</span>
               {% endif %}
             </td>
-            <td class="tabular-nums">{{ u.reservation_count }}</td>
-            <td>
+            <td data-label="Reservations" class="tabular-nums">{{ u.reservation_count }}</td>
+            <td data-label="Status">
               {% if u.is_active %}
                 <span class="status-pill status-approved">Active</span>
               {% else %}
                 <span class="status-pill status-cancelled">Inactive</span>
               {% endif %}
             </td>
-            <td class="text-end">
+            <td data-label="Actions" class="text-end td-actions">
               {% if u.pk == request.user.pk %}
                 <span class="text-small text-charcoal">Current account</span>
               {% else %}
-              <div class="d-inline-flex gap-2">
+              <div class="table-actions-group">
                 <form method="post" action="{% url 'dashboard:user_toggle' u.pk %}" class="m-0 d-inline">
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{{ request.get_full_path }}">

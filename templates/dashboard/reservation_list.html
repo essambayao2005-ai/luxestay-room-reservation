@@ -39,26 +39,31 @@
         </a>
       </div>
 
-      <!-- Search Form -->
-      <form method="get" action="" class="d-flex align-items-center gap-2 m-0 flex-wrap">
+      <!-- Search Form (.toolbar-search) -->
+      <form method="get" action="" class="toolbar-search m-0" style="flex: 1 1 280px; max-width: 440px;">
         <input type="hidden" name="tab" value="{{ tab }}">
-        <div class="input-group input-group-sm" style="min-width: 260px;">
+        <div class="toolbar-search-input-wrap">
+          <i class="bi bi-search" aria-hidden="true"></i>
           <input type="text"
                  name="q"
                  class="form-control"
-                 style="min-height: 36px;"
                  value="{{ query }}"
                  placeholder="Search requester, room, purpose..."
                  aria-label="Search reservations">
-          <button type="submit" class="btn btn-maroon" style="min-height: 36px;">
-            <i class="bi bi-search"></i> Search
-          </button>
         </div>
-        {% if query %}
-        <a href="?tab={{ tab }}" class="btn btn-sm btn-secondary" style="min-height: 36px;" title="Clear search">
-          <i class="bi bi-x-lg"></i>
-        </a>
-        {% endif %}
+        <div class="toolbar-search-actions">
+          <button type="submit" class="btn btn-maroon btn-search-submit">
+            Search
+          </button>
+          {% if query %}
+          <a href="?tab={{ tab }}"
+             class="btn btn-secondary"
+             title="Clear search"
+             aria-label="Clear search">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </a>
+          {% endif %}
+        </div>
       </form>
     </div>
   </div>
@@ -66,52 +71,54 @@
   <!-- Reservations Table -->
   {% if reservations %}
   <div class="glass-card p-0 overflow-hidden">
-    <div class="table-responsive">
-      <table class="custom-table mb-0">
+    <div>
+      <table class="custom-table responsive-table mb-0">
         <thead>
           <tr>
-            <th>Room</th>
-            <th>Date &amp; Time</th>
-            <th>Requester</th>
-            <th>Purpose</th>
-            <th>Status</th>
-            <th>Remarks</th>
-            <th class="text-end">Actions</th>
+            <th style="width: 14%;">Room</th>
+            <th style="width: 15%;">Date &amp; Time</th>
+            <th style="width: 18%;">Requester</th>
+            <th style="width: 19%;">Purpose</th>
+            <th style="width: 11%;">Status</th>
+            <th style="width: 11%;">Remarks</th>
+            <th class="text-end" style="width: 12%;">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for res in reservations %}
           <tr>
-            <td>
-              <div class="fw-semibold text-ink">{{ res.room.name }}</div>
-              <div class="text-small text-charcoal">{{ res.room.building }}</div>
+            <td data-label="Room">
+              <div class="fw-semibold text-ink text-ellipsis-1" title="{{ res.room.name }}">{{ res.room.name }}</div>
+              <div class="text-small text-charcoal text-ellipsis-1">{{ res.room.building }}</div>
             </td>
-            <td class="tabular-nums">
+            <td data-label="Date & Time" class="tabular-nums">
               <div class="fw-semibold text-ink">{{ res.reservation_date|date:"M j, Y" }}</div>
               <div class="text-small text-charcoal">
                 {{ res.start_time|time:"g:i A" }} – {{ res.end_time|time:"g:i A" }}
               </div>
             </td>
-            <td>
-              <div class="fw-semibold text-ink">
+            <td data-label="Requester">
+              <div class="fw-semibold text-ink text-ellipsis-1" title="{{ res.requester.get_full_name|default:res.requester.username }}">
                 {{ res.requester.get_full_name|default:res.requester.username }}
               </div>
-              <div class="text-small text-charcoal">@{{ res.requester.username }}</div>
               {% with profile=res.requester.profile %}
                 {% if profile %}
-                <div class="text-small text-charcoal">
+                <div class="text-small text-charcoal text-ellipsis-1"
+                     title="@{{ res.requester.username }} • {{ profile.get_user_type_display }}{% if profile.college_department %} • {{ profile.college_department }}{% endif %}">
                   {{ profile.get_user_type_display }}{% if profile.college_department %} • {{ profile.college_department }}{% endif %}
                 </div>
+                {% else %}
+                <div class="text-small text-charcoal text-ellipsis-1">@{{ res.requester.username }}</div>
                 {% endif %}
               {% endwith %}
             </td>
-            <td>
-              <div class="text-ink">{{ res.purpose }}</div>
+            <td data-label="Purpose">
+              <div class="text-ink text-clamp-2" title="{{ res.purpose }}">{{ res.purpose }}</div>
               <div class="text-small text-charcoal tabular-nums">
                 <i class="bi bi-people"></i> {{ res.num_attendees }} attendee{{ res.num_attendees|pluralize }}
               </div>
             </td>
-            <td>
+            <td data-label="Status">
               <div class="d-flex flex-column align-items-start gap-1">
                 <span class="status-pill status-{{ res.status }}">
                   {{ res.get_status_display }}
@@ -123,19 +130,19 @@
                 {% endif %}
               </div>
             </td>
-            <td>
+            <td data-label="Remarks">
               {% if res.admin_remarks %}
-                <span class="text-small text-ink">{{ res.admin_remarks }}</span>
+                <span class="text-small text-ink text-clamp-2" title="{{ res.admin_remarks }}">{{ res.admin_remarks }}</span>
               {% else %}
                 <span class="text-small text-charcoal">—</span>
               {% endif %}
               {% if res.processed_by %}
-                <div class="text-small text-charcoal">by {{ res.processed_by.username }}</div>
+                <div class="text-small text-charcoal text-ellipsis-1">by {{ res.processed_by.username }}</div>
               {% endif %}
             </td>
-            <td class="text-end">
+            <td data-label="Actions" class="text-end td-actions">
               {% if res.status == 'pending' %}
-              <div class="d-inline-flex gap-2">
+              <div class="table-actions-group">
                 <button type="button"
                         class="btn btn-sm btn-maroon"
                         data-bs-toggle="modal"

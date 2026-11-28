@@ -85,21 +85,21 @@
         </div>
 
         {% if newest_pending %}
-        <div class="table-responsive">
-          <table class="custom-table mb-0">
+        <div>
+          <table class="custom-table responsive-table mb-0">
             <thead>
               <tr>
-                <th>Room &amp; Time</th>
-                <th>Requester</th>
-                <th>Purpose</th>
-                <th class="text-end">Actions</th>
+                <th style="width: 28%;">Room &amp; Time</th>
+                <th style="width: 26%;">Requester</th>
+                <th style="width: 26%;">Purpose</th>
+                <th class="text-end" style="width: 20%;">Actions</th>
               </tr>
             </thead>
             <tbody>
               {% for res in newest_pending %}
               <tr>
-                <td>
-                  <div class="fw-semibold text-ink">{{ res.room.name }}</div>
+                <td data-label="Room & Time">
+                  <div class="fw-semibold text-ink text-ellipsis-1" title="{{ res.room.name }}">{{ res.room.name }}</div>
                   <div class="text-small text-charcoal tabular-nums">
                     {{ res.reservation_date|date:"M j, Y" }} • {{ res.start_time|time:"g:i A" }}–{{ res.end_time|time:"g:i A" }}
                   </div>
@@ -111,24 +111,31 @@
                   </div>
                   {% endif %}
                 </td>
-                <td>
-                  <div class="fw-semibold text-ink">{{ res.requester.get_full_name|default:res.requester.username }}</div>
-                  <div class="text-small text-charcoal">
-                    {% with profile=res.requester.profile %}
-                      {% if profile %}
-                        {{ profile.get_user_type_display }}{% if profile.college_department %} • {{ profile.college_department }}{% endif %}
-                      {% else %}
-                        User ({{ res.requester.username }})
-                      {% endif %}
-                    {% endwith %}
+                <td data-label="Requester">
+                  <div class="fw-semibold text-ink text-ellipsis-1" title="{{ res.requester.get_full_name|default:res.requester.username }}">
+                    {{ res.requester.get_full_name|default:res.requester.username }}
                   </div>
+                  {% with profile=res.requester.profile %}
+                    {% if profile %}
+                      {% with meta=profile.get_user_type_display %}
+                      <div class="text-small text-charcoal text-ellipsis-1"
+                           title="{{ meta }}{% if profile.college_department %} • {{ profile.college_department }}{% endif %}">
+                        {{ meta }}{% if profile.college_department %} • {{ profile.college_department }}{% endif %}
+                      </div>
+                      {% endwith %}
+                    {% else %}
+                      <div class="text-small text-charcoal text-ellipsis-1" title="{{ res.requester.username }}">
+                        @{{ res.requester.username }}
+                      </div>
+                    {% endif %}
+                  {% endwith %}
                 </td>
-                <td>
-                  <div class="text-ink">{{ res.purpose }}</div>
+                <td data-label="Purpose">
+                  <div class="text-ink text-clamp-2" title="{{ res.purpose }}">{{ res.purpose }}</div>
                   <div class="text-small text-charcoal tabular-nums">{{ res.num_attendees }} attendees</div>
                 </td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
+                <td data-label="Actions" class="text-end td-actions">
+                  <div class="table-actions-group">
                     <button type="button"
                             class="btn btn-sm btn-maroon"
                             data-bs-toggle="modal"

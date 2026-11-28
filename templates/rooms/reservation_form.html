@@ -37,7 +37,21 @@
   <div class="row g-4">
     <!-- Left: Read-Only Room Summary Card -->
     <div class="col-12 col-lg-4">
-      <div class="glass-card p-4">
+      <div class="glass-card p-4 reserve-sticky-card">
+        {% if room.image %}
+          <img src="{{ room.image.url }}"
+               alt="{{ room.name }}"
+               class="reserve-room-thumb mb-3"
+               loading="lazy">
+        {% else %}
+          <div class="reserve-room-placeholder mb-3" aria-label="{{ room.name }} placeholder">
+            <i class="bi bi-building" style="font-size: 1.75rem;" aria-hidden="true"></i>
+            <span class="fw-bold" style="font-size: 1.125rem; letter-spacing: 0.04em;">
+              {{ room.name|slice:":2"|upper }}
+            </span>
+          </div>
+        {% endif %}
+
         <span class="nav-section-label px-0 text-charcoal" style="color: var(--charcoal);">Selected Room</span>
         <h3 class="h3 mt-1 mb-2">{{ room.name }}</h3>
 

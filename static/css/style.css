@@ -1806,3 +1806,363 @@ html.auth-intro-quick .auth-card {
     will-change: auto !important;
   }
 }
+
+
+/* ==========================================================================
+   UI POLISH & FLUID RESPONSIVE SYSTEM (320px - 2560px)
+   Breakpoints: <576px (phone), 576-991px (tablet), 992-1279px (small laptop),
+   >=1280px (desktop), >=1600px (wide desktop capped at 1440px).
+   ========================================================================== */
+:root {
+  /* Fluid Type & Spacing Scale */
+  --fs-body: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
+  --fs-table-cell: 0.8125rem;
+  --fs-table-head: 0.71875rem;
+  --fs-meta: 0.75rem;
+  --fs-pill: 0.71875rem;
+  --fs-btn: 0.84375rem;
+  --fs-input: 0.875rem;
+  --fs-sidebar-link: 0.875rem;
+  --fs-brand-title: 1.0625rem;
+  --fs-brand-caption: 0.71875rem;
+  --fs-topbar-title: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --fs-h1: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --fs-h2: clamp(1.0625rem, 1rem + 0.25vw, 1.125rem);
+  --fs-h3: 1rem;
+  --fs-stat-num: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
+  --fs-stat-label: 0.78125rem;
+
+  --btn-height: 2.375rem;
+  --btn-sm-height: 2rem;
+  --input-height: 2.5rem;
+  --sidebar-link-height: 2.5rem;
+  --pad-card: clamp(1rem, 0.85rem + 0.5vw, 1.25rem);
+  --pad-cell: 0.625rem 0.875rem;
+  --gap-grid: 1rem;
+}
+
+html, body {
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  overflow-x: clip;
+}
+
+h1, .h1 { font-size: var(--fs-h1); }
+h2, .h2 { font-size: var(--fs-h2); }
+h3, .h3 { font-size: var(--fs-h3); }
+small, .text-small { font-size: var(--fs-meta); }
+
+.app-main,
+.app-container,
+.glass-card,
+.row > * {
+  min-width: 0;
+}
+
+.app-container {
+  padding: clamp(1rem, 0.8rem + 1vw, 1.75rem) clamp(1rem, 0.8rem + 1.2vw, 2rem) 2.5rem;
+}
+
+/* Sidebar & Topbar Scale */
+.sidebar-brand-title { font-size: var(--fs-brand-title); }
+.sidebar-brand-caption { font-size: var(--fs-brand-caption); }
+.sidebar-link {
+  font-size: var(--fs-sidebar-link);
+  min-height: var(--sidebar-link-height);
+  padding: 0.5rem 0.875rem;
+}
+.topbar-page-title { font-size: var(--fs-topbar-title); }
+
+/* Stat Cards Scale */
+.stat-card { padding: var(--pad-card); gap: 0.875rem; }
+.stat-number { font-size: var(--fs-stat-num); }
+.stat-label { font-size: var(--fs-stat-label); }
+
+/* Buttons & Pills Scale */
+.btn {
+  font-size: var(--fs-btn);
+  min-height: var(--btn-height);
+  padding: 0.4375rem 1rem;
+  border-radius: 12px;
+}
+
+.btn-sm {
+  font-size: 0.78125rem;
+  min-height: var(--btn-sm-height);
+  padding: 0.25rem 0.6875rem;
+  border-radius: 10px;
+}
+
+.status-pill {
+  font-size: var(--fs-pill);
+  padding: 0.1875rem 0.625rem;
+}
+
+/* Inputs & Selects (prevent arrow overlap, adapt width to content) */
+.form-control,
+.form-select {
+  min-height: var(--input-height);
+  font-size: var(--fs-input);
+  border-radius: 12px;
+}
+
+select.form-select {
+  padding-right: 2.75rem !important;
+  background-position: right 1rem center !important;
+  width: auto;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 575.98px) {
+  .form-control,
+  .form-select {
+    font-size: 1rem; /* >= 16px prevents iOS/mobile auto-zoom on focus */
+    min-height: 2.75rem; /* 44px touch target */
+  }
+  .btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* Text truncation & unbroken-string safety */
+.text-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.text-ellipsis-1 {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* Reusable Search / Filter Toolbar (.toolbar-search) */
+.toolbar-search {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.toolbar-search-input-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toolbar-search-input-wrap .bi-search {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--charcoal);
+  pointer-events: none;
+  font-size: 0.875rem;
+}
+
+.toolbar-search-input-wrap .form-control {
+  padding-left: 2.25rem;
+  width: 100%;
+}
+
+.toolbar-search-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.toolbar-search select.form-select {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 767.98px) {
+  .toolbar-search {
+    flex-wrap: wrap;
+  }
+  .toolbar-search-input-wrap {
+    flex: 1 1 100%;
+  }
+  .toolbar-search-actions {
+    flex: 1 1 100%;
+  }
+  .toolbar-search-actions .btn-search-submit {
+    flex: 1 1 auto;
+  }
+}
+
+/* Compact Tables & Responsive Card-Stack Below 900px */
+.custom-table thead th {
+  font-size: var(--fs-table-head);
+  padding: var(--pad-cell);
+}
+
+.custom-table tbody td {
+  font-size: var(--fs-table-cell);
+  padding: var(--pad-cell);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.table-actions-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 899.98px) {
+  .responsive-table thead {
+    display: none;
+  }
+  .responsive-table,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table td {
+    display: block;
+    width: 100%;
+  }
+  .responsive-table tbody tr {
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .responsive-table tbody tr:last-child {
+    border-bottom: none;
+  }
+  .responsive-table tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0.35rem 0;
+    border-bottom: none;
+    text-align: right;
+  }
+  .responsive-table tbody td::before {
+    content: attr(data-label);
+    font-size: 0.71875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--charcoal);
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .responsive-table tbody td[data-label="Actions"],
+  .responsive-table tbody td.td-actions {
+    justify-content: flex-end;
+    padding-top: 0.625rem;
+    margin-top: 0.35rem;
+    border-top: 1px dashed var(--border);
+  }
+  .responsive-table tbody td[data-label="Actions"]::before,
+  .responsive-table tbody td.td-actions::before {
+    display: none;
+  }
+  .responsive-table .table-actions-group {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
+
+/* Reserve Page Room Photo & Sticky Card */
+.reserve-room-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  object-fit: cover;
+  display: block;
+  border: 1px solid var(--border);
+}
+
+.reserve-room-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background-color: var(--champagne);
+  color: var(--maroon);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+}
+
+@media (min-width: 992px) {
+  .reserve-sticky-card {
+    position: sticky;
+    top: calc(var(--topbar-height) + 20px);
+  }
+}
+
+/* Breakpoint 992px - 1279px: Narrower Sidebar */
+@media (min-width: 992px) and (max-width: 1279.98px) {
+  :root {
+    --sidebar-width: 224px;
+  }
+}
+
+/* Breakpoint >= 1600px: Cap Content Width at 1440px */
+@media (min-width: 1600px) {
+  .app-container {
+    max-width: 1440px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Availability Board Touch Hint & Now-Line Safety */
+.board-touch-hint {
+  display: none;
+  font-size: var(--fs-meta);
+  color: var(--charcoal);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .board-touch-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .timetable-hour-header,
+  .timetable-track {
+    min-width: 784px; /* 14 * 56px */
+  }
+}
+
+/* Modals Fit Dynamic Viewport */
+.modal-dialog {
+  max-width: calc(100vw - 1.5rem);
+  margin: 0.75rem auto;
+}
+
+@media (min-width: 576px) {
+  .modal-dialog {
+    max-width: 500px;
+  }
+}
+
+.modal-content {
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+}

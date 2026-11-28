@@ -65,8 +65,8 @@
   <!-- Rooms Table -->
   {% if rooms %}
   <div class="glass-card p-0 overflow-hidden">
-    <div class="table-responsive">
-      <table class="custom-table mb-0">
+    <div>
+      <table class="custom-table responsive-table mb-0">
         <thead>
           <tr>
             <th>Room</th>
@@ -80,7 +80,7 @@
         <tbody>
           {% for room in rooms %}
           <tr>
-            <td>
+            <td data-label="Room">
               <div class="d-flex align-items-center gap-3">
                 {% if room.image %}
                 <img src="{{ room.image.url }}" alt="{{ room.name }}"
@@ -100,25 +100,25 @@
                 </div>
               </div>
             </td>
-            <td>
+            <td data-label="Building & Type">
               <div class="text-ink">{{ room.building|default:"—" }}</div>
               <div class="text-small text-charcoal">{{ room.get_room_type_display }}</div>
             </td>
-            <td class="tabular-nums">
+            <td data-label="Capacity" class="tabular-nums">
               <i class="bi bi-people text-charcoal me-1"></i>{{ room.capacity }}
             </td>
-            <td class="tabular-nums">
+            <td data-label="Reservations" class="tabular-nums">
               {{ room.reservation_count }}
             </td>
-            <td>
+            <td data-label="Status">
               {% if room.is_active %}
                 <span class="status-pill status-approved">Active</span>
               {% else %}
                 <span class="status-pill status-cancelled">Inactive</span>
               {% endif %}
             </td>
-            <td class="text-end">
-              <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+            <td data-label="Actions" class="text-end td-actions">
+              <div class="table-actions-group">
                 <a href="{% url 'dashboard:room_edit' room.pk %}" class="btn btn-sm btn-secondary" title="Edit room">
                   <i class="bi bi-pencil"></i> Edit
                 </a>

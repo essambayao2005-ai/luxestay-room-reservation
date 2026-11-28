@@ -55,7 +55,7 @@
                   class="form-select form-select-sm"
                   style="min-height: 36px; min-width: 160px;"
                   aria-label="Filter by Building">
-            <option value="" {% if not selected_building %}selected{% endif %}>All Campus Buildings</option>
+            <option value="" {% if not selected_building %}selected{% endif %}>All Buildings</option>
             {% for bldg in buildings %}
             <option value="{{ bldg }}" {% if selected_building == bldg %}selected{% endif %}>{{ bldg }}</option>
             {% endfor %}
@@ -95,8 +95,9 @@
       <span>Current Time Marker</span>
     </div>
     {% endif %}
-    <div class="ms-auto text-small text-secondary tabular-nums">
-      Display hours: <strong>7:00 AM – 9:00 PM</strong>
+    <div class="ms-auto d-flex align-items-center gap-3 text-small text-secondary tabular-nums">
+      <span class="board-touch-hint"><i class="bi bi-arrows-expand" aria-hidden="true"></i> Swipe to see more hours</span>
+      <span>Display hours: <strong>7:00 AM – 9:00 PM</strong></span>
     </div>
   </div>
 
@@ -212,7 +213,7 @@
     </div>
     <h4 class="empty-state-title">No Rooms Found for this Selection</h4>
     <p class="empty-state-desc">
-      There are no active campus rooms in "{{ selected_building }}". Try selecting "All Campus Buildings" to see the full timetable.
+      There are no active campus rooms in "{{ selected_building }}". Try selecting "All Buildings" to see the full timetable.
     </p>
     <a href="{% if request.path == '/' %}?view=board{% else %}{% url 'rooms:availability_board' %}{% endif %}" class="btn btn-outline-maroon">
       <i class="bi bi-arrow-counterclockwise"></i> Show All Buildings
