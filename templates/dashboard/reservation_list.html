@@ -70,9 +70,8 @@
 
   <!-- Reservations Table -->
   {% if reservations %}
-  <div class="glass-card p-0 overflow-hidden">
-    <div class="table-scroll-wrapper">
-      <table class="custom-table responsive-table mb-0">
+  <div class="glass-card p-0 glass-card-table">
+      <table class="custom-table responsive-table mb-0" style="min-width: 750px;">
         <thead>
           <tr>
             <th style="width: 13%;">Room</th>
@@ -164,7 +163,6 @@
           {% endfor %}
         </tbody>
       </table>
-    </div>
   </div>
 
   <!-- Pagination (10 per page) -->

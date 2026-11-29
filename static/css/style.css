@@ -2033,7 +2033,14 @@ select.form-select {
   white-space: nowrap;
 }
 
-/* Table scroll wrapper — keeps rounded glass-card corners intact */
+/* Table glass-card: clips border-radius AND scrolls horizontally */
+.glass-card-table {
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Table scroll wrapper — for tables nested inside a non-overflow-hidden card */
 .table-scroll-wrapper {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -2215,4 +2222,20 @@ select.form-select {
   left: auto;
   right: 4px;
   transform: none;
+}
+
+
+/* Locked profile field — read-only display block for email and role */
+.locked-field-block {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0.5rem 0.875rem;
+  background: var(--warm-gray, #F5F3F0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 12px);
+  font-size: 0.9375rem;
+  color: var(--ink);
+  cursor: default;
+  user-select: text;
 }

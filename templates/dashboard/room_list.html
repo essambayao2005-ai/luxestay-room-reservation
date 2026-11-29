@@ -64,9 +64,8 @@
 
   <!-- Rooms Table -->
   {% if rooms %}
-  <div class="glass-card p-0 overflow-hidden">
-    <div class="table-scroll-wrapper">
-      <table class="custom-table responsive-table mb-0">
+  <div class="glass-card p-0 glass-card-table">
+      <table class="custom-table responsive-table mb-0" style="min-width: 700px;">
         <thead>
           <tr>
             <th style="width: 27%;">Room</th>
@@ -148,7 +147,6 @@
           {% endfor %}
         </tbody>
       </table>
-    </div>
   </div>
 
   <!-- Pagination (10 per page) -->
