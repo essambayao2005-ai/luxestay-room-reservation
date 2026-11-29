@@ -85,14 +85,14 @@
         </div>
 
         {% if newest_pending %}
-        <div class="table-scroll-wrapper" style="margin: 0 -1.5rem; padding: 0;">
-          <table class="custom-table responsive-table mb-0" style="min-width: 520px;">
+        <div>
+          <table class="custom-table responsive-table mb-0">
             <thead>
               <tr>
-                <th style="width: 26%;">Room &amp; Time</th>
-                <th style="width: 26%;">Requester</th>
-                <th style="width: 26%;">Purpose</th>
-                <th class="text-end" style="width: 22%; min-width: 160px;">Actions</th>
+                <th style="width: 28%;">Room &amp; Time</th>
+                <th style="width: 27%;">Requester</th>
+                <th style="width: 27%;">Purpose</th>
+                <th class="text-end" style="width: 18%;">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -135,16 +135,16 @@
                   <div class="text-small text-charcoal tabular-nums">{{ res.num_attendees }} attendees</div>
                 </td>
                 <td data-label="Actions" class="text-end td-actions">
-                  <div class="table-actions-group">
+                  <div class="table-actions-group flex-column align-items-stretch" style="width: 100%;">
                     <button type="button"
-                            class="btn btn-sm btn-maroon"
+                            class="btn btn-sm btn-maroon w-100"
                             data-bs-toggle="modal"
                             data-bs-target="#approveModal{{ res.pk }}"
                             title="Approve request">
                       <i class="bi bi-check-lg"></i> Approve
                     </button>
                     <button type="button"
-                            class="btn btn-sm btn-outline-maroon"
+                            class="btn btn-sm btn-outline-maroon w-100"
                             data-bs-toggle="modal"
                             data-bs-target="#declineModal{{ res.pk }}"
                             title="Decline request">

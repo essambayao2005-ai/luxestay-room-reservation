@@ -62,10 +62,13 @@
           <!-- Email Address — locked, read-only -->
           <div class="mb-3">
             <label class="form-label fw-semibold">Email Address</label>
-            <div class="locked-field-block">
-              <i class="bi bi-lock-fill me-2 text-charcoal" style="font-size:13px; opacity:.6;"></i>
-              <span>{{ request.user.email }}</span>
-            </div>
+            <input type="text"
+                   class="form-control form-control-locked"
+                   value="{{ request.user.email }}"
+                   readonly
+                   tabindex="-1"
+                   aria-disabled="true"
+                   title="Email address cannot be changed">
             <div class="text-small text-charcoal mt-1">
               Email address cannot be changed after registration.
             </div>
@@ -74,10 +77,13 @@
           <!-- User Type — locked, read-only -->
           <div class="mb-3">
             <label class="form-label fw-semibold">User Type</label>
-            <div class="locked-field-block">
-              <i class="bi bi-lock-fill me-2 text-charcoal" style="font-size:13px; opacity:.6;"></i>
-              <span>{{ profile.get_user_type_display|default:"—" }}</span>
-            </div>
+            <input type="text"
+                   class="form-control form-control-locked"
+                   value="{{ profile.get_user_type_display|default:'—' }}"
+                   readonly
+                   tabindex="-1"
+                   aria-disabled="true"
+                   title="Role cannot be changed">
             <div class="text-small text-charcoal mt-1">
               Role cannot be changed after registration.
             </div>

@@ -2225,17 +2225,30 @@ select.form-select {
 }
 
 
-/* Locked profile field — read-only display block for email and role */
-.locked-field-block {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
+/* Locked profile field — styled like a disabled form control with not-allowed cursor */
+.locked-field-block,
+.form-control-locked {
+  display: block;
+  width: 100%;
   padding: 0.5rem 0.875rem;
-  background: var(--warm-gray, #F5F3F0);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 12px);
   font-size: 0.9375rem;
-  color: var(--ink);
-  cursor: default;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--charcoal, #4B4643);
+  background-color: #e9ecef;
+  background-clip: padding-box;
+  border: 1px solid var(--border, #ded8d1);
+  border-radius: var(--radius-control, 12px);
+  cursor: not-allowed;
   user-select: text;
+  box-shadow: none;
+}
+
+.locked-field-block:hover,
+.form-control-locked:hover,
+.locked-field-block:focus,
+.form-control-locked:focus {
+  cursor: not-allowed;
+  outline: none;
+  border-color: var(--border, #ded8d1);
 }
