@@ -26,6 +26,7 @@
   {% block extra_css %}{% endblock %}
 </head>
 <body>
+  <a href="#main-content" class="visually-hidden-focusable btn btn-sm btn-maroon position-fixed top-0 start-0 m-2" style="z-index: 2000;">Skip to main content</a>
   <!-- Ambient Floating Background Blobs -->
   <div class="ambient-background-layer" aria-hidden="true">
     <div class="ambient-blob ambient-blob-1"></div>
@@ -46,7 +47,7 @@
       {% include 'partials/topbar.html' %}
       {% include 'partials/messages.html' %}
 
-      <main class="app-container fade-in-content">
+      <main id="main-content" class="app-container fade-in-content" tabindex="-1">
         {% block content %}{% endblock %}
       </main>
     </div>
