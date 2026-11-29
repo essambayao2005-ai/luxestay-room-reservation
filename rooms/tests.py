@@ -15,12 +15,15 @@ from accounts.models import Profile
 from accounts.permissions import staff_required, get_user_reservation_or_404, get_profile
 from rooms.availability import get_buildings, rooms_with_status, day_schedule, current_status, current_status_map
 from rooms.models import Room, Reservation
+from django.core.management import call_command
 from rooms.services import (
     create_reservation,
     update_pending_reservation,
     cancel_reservation,
     approve_reservation,
     decline_reservation,
+    complete_reservation,
+    complete_expired_reservations,
 )
 
 
@@ -1560,14 +1563,19 @@ class EarlyReservationCompletionTests(TestCase):
     def test_cannot_complete_before_scheduled_start_time(self):
         """8. Cannot complete before scheduled start time."""
         now = timezone.localtime()
-        # Future time today
-        future_start = (now + datetime.timedelta(hours=1)).time()
-        future_end = (now + datetime.timedelta(hours=3)).time()
+        if now.hour < 20:
+            res_date = self.today
+            future_start = (now + datetime.timedelta(hours=1)).time()
+            future_end = (now + datetime.timedelta(hours=2)).time()
+        else:
+            res_date = self.today + datetime.timedelta(days=1)
+            future_start = datetime.time(9, 0)
+            future_end = datetime.time(11, 0)
 
         res = Reservation.objects.create(
             room=self.room,
             requester=self.student,
-            reservation_date=self.today,
+            reservation_date=res_date,
             start_time=future_start,
             end_time=future_end,
             purpose='Future Event',
@@ -1642,4 +1650,213 @@ class EarlyReservationCompletionTests(TestCase):
         resp_reports = self.client.get(reverse('dashboard:reports'))
         self.assertEqual(resp_reports.status_code, 200)
         self.assertIn('Completed:', resp_reports.content.decode())
+
+
+class AutomaticReservationCompletionTests(TestCase):
+    """Integration and unit tests for automatic reservation completion based on scheduled end time."""
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(
+            username='staff_auto',
+            email='staff_auto@msu.edu.ph',
+            password='TestPassword123!',
+            is_staff=True,
+        )
+        self.student = User.objects.create_user(
+            username='student_auto',
+            email='student_auto@msu.edu.ph',
+            password='TestPassword123!',
+        )
+        Profile.objects.create(
+            user=self.student,
+            user_type='student',
+            college_department='College of Engineering',
+            contact_number='09123456789',
+        )
+        self.room = Room.objects.create(
+            name='Auto Test Room',
+            building='Engineering Complex',
+            capacity=40,
+            is_active=True,
+        )
+        self.today = timezone.localdate()
+
+    def test_past_date_approved_reservation_is_auto_completed(self):
+        """Approved reservations from past dates automatically complete with is_early_completion=False."""
+        yesterday = self.today - datetime.timedelta(days=1)
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=yesterday,
+            start_time=datetime.time(8, 0),
+            end_time=datetime.time(10, 0),
+            purpose='Yesterday Workshop',
+            num_attendees=15,
+            status='approved',
+        )
+
+        count = complete_expired_reservations()
+        self.assertEqual(count, 1)
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+        self.assertFalse(res.is_early_completion)
+        self.assertIsNotNone(res.completed_at)
+        local_completed = timezone.localtime(res.completed_at)
+        self.assertEqual(local_completed.date(), yesterday)
+        self.assertEqual(local_completed.time(), datetime.time(10, 0))
+
+    def test_today_expired_approved_reservation_is_auto_completed(self):
+        """Approved reservations earlier today whose end time has passed are auto-completed."""
+        now = timezone.localtime()
+        # Set a past slot for today (e.g. 2 hours ago to 1 hour ago)
+        # If current time is early morning, pick an earlier time
+        past_end_dt = now - datetime.timedelta(minutes=10)
+        past_start_dt = now - datetime.timedelta(hours=1)
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=now.date(),
+            start_time=past_start_dt.time(),
+            end_time=past_end_dt.time(),
+            purpose='Earlier Today Meeting',
+            num_attendees=10,
+            status='approved',
+        )
+
+        count = complete_expired_reservations()
+        self.assertEqual(count, 1)
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+        self.assertFalse(res.is_early_completion)
+        local_completed = timezone.localtime(res.completed_at)
+        self.assertEqual(local_completed.time().hour, past_end_dt.time().hour)
+        self.assertEqual(local_completed.time().minute, past_end_dt.time().minute)
+
+    def test_active_and_upcoming_reservations_are_not_completed(self):
+        """Active reservations and future upcoming reservations remain approved."""
+        now = timezone.localtime()
+        active_start = (now - datetime.timedelta(minutes=15)).time()
+        active_end = (now + datetime.timedelta(minutes=45)).time()
+
+        res_active = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=now.date(),
+            start_time=active_start,
+            end_time=active_end,
+            purpose='Active Right Now',
+            num_attendees=5,
+            status='approved',
+        )
+
+        res_tomorrow = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=now.date() + datetime.timedelta(days=1),
+            start_time=datetime.time(9, 0),
+            end_time=datetime.time(11, 0),
+            purpose='Tomorrow Lecture',
+            num_attendees=20,
+            status='approved',
+        )
+
+        count = complete_expired_reservations()
+        self.assertEqual(count, 0)
+
+        res_active.refresh_from_db()
+        self.assertEqual(res_active.status, 'approved')
+        res_tomorrow.refresh_from_db()
+        self.assertEqual(res_tomorrow.status, 'approved')
+
+    def test_management_command_completes_expired_reservations(self):
+        """The complete_expired_reservations management command runs and updates records."""
+        from io import StringIO
+        yesterday = self.today - datetime.timedelta(days=2)
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=yesterday,
+            start_time=datetime.time(13, 0),
+            end_time=datetime.time(15, 0),
+            purpose='Old Session',
+            num_attendees=8,
+            status='approved',
+        )
+
+        out = StringIO()
+        call_command('complete_expired_reservations', stdout=out)
+        self.assertIn('Successfully auto-completed 1 expired reservation', out.getvalue())
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+
+    def test_jit_auto_completion_on_my_reservations_view(self):
+        """Loading my_reservations automatically completes expired reservations."""
+        yesterday = self.today - datetime.timedelta(days=1)
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=yesterday,
+            start_time=datetime.time(14, 0),
+            end_time=datetime.time(16, 0),
+            purpose='Past CS Meeting',
+            num_attendees=12,
+            status='approved',
+        )
+
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse('rooms:my_reservations'))
+        self.assertEqual(resp.status_code, 200)
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+        self.assertFalse(res.is_early_completion)
+
+    def test_early_completion_and_auto_completion_distinction(self):
+        """Early manual completion preserves is_early_completion=True, while auto-completion has False."""
+        now = timezone.localtime()
+
+        # Res 1: Early completed
+        res_early = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=now.date(),
+            start_time=(now - datetime.timedelta(hours=2)).time(),
+            end_time=(now + datetime.timedelta(hours=1)).time(),
+            purpose='Early Exit Lecture',
+            num_attendees=10,
+            status='approved',
+        )
+        early_time = now - datetime.timedelta(minutes=30)
+        res_early.status = 'completed'
+        res_early.completed_at = early_time
+        res_early.is_early_completion = True
+        res_early.save()
+
+        # Res 2: Expired normally
+        res_normal = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=now.date() - datetime.timedelta(days=1),
+            start_time=datetime.time(8, 0),
+            end_time=datetime.time(10, 0),
+            purpose='Natural End',
+            num_attendees=15,
+            status='approved',
+        )
+
+        complete_expired_reservations()
+
+        res_early.refresh_from_db()
+        self.assertEqual(res_early.status, 'completed')
+        self.assertTrue(res_early.is_early_completion)
+        self.assertEqual(res_early.completed_at, early_time)
+
+        res_normal.refresh_from_db()
+        self.assertEqual(res_normal.status, 'completed')
+        self.assertFalse(res_normal.is_early_completion)
+
 

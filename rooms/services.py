@@ -6,6 +6,7 @@ Every function validates business rules server-side before persisting data.
 import datetime
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import Reservation
@@ -193,5 +194,46 @@ def complete_reservation(reservation, user):
         res.is_early_completion = True
         res.save(update_fields=['status', 'completed_at', 'is_early_completion', 'updated_at'])
         return res
+
+
+def complete_expired_reservations(now=None):
+    """Finds all approved reservations whose scheduled end time has passed
+    and automatically transitions them to 'completed'.
+
+    Business Rules:
+    - Only approved reservations are auto-completed.
+    - Reservations on past dates (reservation_date < today) are completed.
+    - Reservations on today with end_time <= current_time are completed.
+    - Preserves original start_time and end_time.
+    - Sets completed_at to the scheduled end datetime (timezone-aware).
+    - Sets is_early_completion=False.
+    - Returns the count of updated reservations.
+    """
+    if now is None:
+        now = timezone.localtime()
+    today = now.date()
+    current_time = now.time()
+    tz = timezone.get_current_timezone()
+
+    with transaction.atomic():
+        expired_qs = (
+            Reservation.objects.select_for_update()
+            .filter(status='approved')
+            .filter(
+                Q(reservation_date__lt=today)
+                | Q(reservation_date=today, end_time__lte=current_time)
+            )
+        )
+        expired_reservations = list(expired_qs)
+        for res in expired_reservations:
+            res.status = 'completed'
+            res.is_early_completion = False
+            res.completed_at = timezone.make_aware(
+                datetime.datetime.combine(res.reservation_date, res.end_time), tz
+            )
+            res.save(update_fields=['status', 'completed_at', 'is_early_completion', 'updated_at'])
+
+    return len(expired_reservations)
+
 
 

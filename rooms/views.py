@@ -17,7 +17,13 @@ from accounts.permissions import get_user_reservation_or_404
 from .availability import current_status_map, get_board_data, get_buildings, rooms_with_status
 from .forms import ReservationForm, RoomSearchForm
 from .models import Reservation, Room
-from .services import cancel_reservation, complete_reservation, create_reservation, update_pending_reservation
+from .services import (
+    cancel_reservation,
+    complete_expired_reservations,
+    complete_reservation,
+    create_reservation,
+    update_pending_reservation,
+)
 
 
 def _get_room_initials(name):
@@ -267,6 +273,7 @@ def my_reservations(request):
     Supports filtering by status, pagination (10 per page), and avoids N+1 queries
     with select_related.
     """
+    complete_expired_reservations()
     status_filter = request.GET.get('status', '').strip()
     valid_statuses = {code for code, _ in Reservation.STATUS_CHOICES}
 
