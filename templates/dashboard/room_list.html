@@ -69,31 +69,31 @@
       <table class="custom-table responsive-table mb-0">
         <thead>
           <tr>
-            <th>Room</th>
-            <th>Building &amp; Type</th>
-            <th>Capacity</th>
-            <th>Reservations</th>
-            <th>Status</th>
-            <th class="text-end">Actions</th>
+            <th style="width: 29%;">Room</th>
+            <th style="width: 17%;">Building &amp; Type</th>
+            <th style="width: 10%;">Capacity</th>
+            <th style="width: 11%;">Reservations</th>
+            <th style="width: 11%;">Status</th>
+            <th class="text-end" style="width: 22%;">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for room in rooms %}
           <tr>
             <td data-label="Room">
-              <div class="d-flex align-items-center gap-3">
+              <div class="d-flex align-items-center gap-3" style="min-width: 0;">
                 {% if room.image %}
                 <img src="{{ room.image.url }}" alt="{{ room.name }}"
-                     style="width: 44px; height: 44px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border);">
+                     style="width: 44px; height: 44px; flex-shrink: 0; object-fit: cover; border-radius: 10px; border: 1px solid var(--border);">
                 {% else %}
-                <div style="width: 44px; height: 44px; border-radius: 10px; background: var(--champagne); color: var(--maroon); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;">
+                <div style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; background: var(--champagne); color: var(--maroon); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;">
                   {{ room.name|slice:":2"|upper }}
                 </div>
                 {% endif %}
-                <div>
-                  <div class="fw-semibold text-ink">{{ room.name }}</div>
+                <div style="min-width: 0; flex: 1;">
+                  <div class="fw-semibold text-ink text-ellipsis-1" title="{{ room.name }}">{{ room.name }}</div>
                   {% if room.description %}
-                  <div class="text-small text-charcoal text-truncate" style="max-width: 240px;">
+                  <div class="text-small text-charcoal text-ellipsis-1" title="{{ room.description }}">
                     {{ room.description }}
                   </div>
                   {% endif %}
