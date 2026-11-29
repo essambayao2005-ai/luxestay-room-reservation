@@ -80,6 +80,11 @@
               <span class="status-pill status-{{ res.status }}">
                 {{ res.get_status_display }}
               </span>
+              {% if res.status == 'completed' and res.is_early_completion %}
+                <div class="text-small text-charcoal mt-1">
+                  <i class="bi bi-clock-history"></i> Completed early{% if res.completed_at %} ({{ res.completed_at|time:"g:i A" }}){% endif %}
+                </div>
+              {% endif %}
             </td>
             <td data-label="Admin Remarks">
               {% if res.admin_remarks %}
@@ -102,6 +107,16 @@
                         data-bs-target="#cancelModal{{ res.pk }}"
                         title="Cancel reservation">
                   <i class="bi bi-x-circle"></i> Cancel
+                </button>
+              </div>
+              {% elif res.can_complete_early %}
+              <div class="table-actions-group">
+                <button type="button"
+                        class="btn btn-sm btn-maroon"
+                        data-bs-toggle="modal"
+                        data-bs-target="#completeModal{{ res.pk }}"
+                        title="Finished using the room early? Mark it completed now.">
+                  <i class="bi bi-check2-circle"></i> Mark as Completed
                 </button>
               </div>
               {% else %}
@@ -185,7 +200,7 @@
 {% endblock %}
 
 {% block modals %}
-  <!-- Confirmation Modals for Pending Reservations (direct children of <body>) -->
+  <!-- Confirmation Modals for Pending & Active Reservations (direct children of <body>) -->
   {% for res in reservations %}
     {% if res.status == 'pending' %}
     <div class="modal fade" id="cancelModal{{ res.pk }}" tabindex="-1"
@@ -210,6 +225,35 @@
               {% csrf_token %}
               <button type="submit" class="btn btn-maroon">
                 <i class="bi bi-x-circle"></i> Yes, Cancel
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% elif res.can_complete_early %}
+    <div class="modal fade" id="completeModal{{ res.pk }}" tabindex="-1"
+         aria-labelledby="completeModalLabel{{ res.pk }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: var(--radius-card); border: 1px solid var(--border);">
+          <div class="modal-header border-bottom-0 pb-0">
+            <h5 class="modal-title fw-bold" id="completeModalLabel{{ res.pk }}">Complete Room Usage Early</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-2">
+              Are you sure you have finished using <strong>{{ res.room.name }}</strong>?
+            </p>
+            <p class="text-small text-charcoal mb-0">
+              Once confirmed, your reservation will be marked as completed, and the room will immediately become available for other campus members.
+            </p>
+          </div>
+          <div class="modal-footer border-top-0 pt-0">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <form method="post" action="{% url 'rooms:reservation_complete' res.pk %}" class="m-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-maroon">
+                <i class="bi bi-check2-circle"></i> Confirm Completion
               </button>
             </form>
           </div>

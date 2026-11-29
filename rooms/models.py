@@ -27,6 +27,7 @@ class Reservation(models.Model):
     STATUS_CHOICES = [
         ('pending', 'Pending'),
         ('approved', 'Approved'),
+        ('completed', 'Completed'),
         ('declined', 'Declined'),
         ('cancelled', 'Cancelled'),
     ]
@@ -43,6 +44,8 @@ class Reservation(models.Model):
     purpose = models.CharField(max_length=255)
     num_attendees = models.PositiveIntegerField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    completed_at = models.DateTimeField(null=True, blank=True)
+    is_early_completion = models.BooleanField(default=False)
     admin_remarks = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

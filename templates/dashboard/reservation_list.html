@@ -122,6 +122,11 @@
                 <span class="status-pill status-{{ res.status }}">
                   {{ res.get_status_display }}
                 </span>
+                {% if res.status == 'completed' and res.is_early_completion %}
+                <span class="text-small text-charcoal">
+                  <i class="bi bi-clock-history"></i> Early{% if res.completed_at %} ({{ res.completed_at|time:"g:i A" }}){% endif %}
+                </span>
+                {% endif %}
                 {% if res.has_conflict %}
                 <span class="status-pill status-conflict" title="Overlaps an approved reservation for this room">
                   <i class="bi bi-exclamation-triangle-fill"></i> CONFLICT

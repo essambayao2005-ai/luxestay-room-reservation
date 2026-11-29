@@ -140,3 +140,58 @@ def decline_reservation(reservation, admin_user, remarks):
         res.save()
         return res
 
+
+def complete_reservation(reservation, user):
+    """Marks an active approved reservation as completed early by its owner.
+
+    Business Rules:
+    - Only the owner (requester) can mark it as completed.
+    - Only approved reservations can be completed.
+    - The reservation must be currently active (today, current time >= start_time).
+    - Cannot complete before scheduled start time.
+    - Cannot complete if already past scheduled end time (already finished normally).
+    - Cannot complete cancelled or already completed reservations.
+    - Preserves original start_time and end_time.
+    - Records actual completion datetime in completed_at and sets is_early_completion=True.
+    - Uses select_for_update() to prevent duplicate concurrent submissions.
+    """
+    if reservation.requester != user:
+        raise PermissionDenied("You can only complete your own reservations.")
+
+    with transaction.atomic():
+        res = (
+            Reservation.objects.select_for_update()
+            .select_related('room', 'requester')
+            .get(pk=reservation.pk)
+        )
+
+        if res.status != 'approved':
+            if res.status == 'completed':
+                raise ValidationError("This reservation has already been marked as completed.")
+            if res.status == 'cancelled':
+                raise ValidationError("Cancelled reservations cannot be marked as completed.")
+            raise ValidationError("Only approved reservations can be marked as completed.")
+
+        now = timezone.localtime()
+        tz = timezone.get_current_timezone()
+
+        res_start_datetime = timezone.make_aware(
+            datetime.datetime.combine(res.reservation_date, res.start_time), tz
+        )
+        res_end_datetime = timezone.make_aware(
+            datetime.datetime.combine(res.reservation_date, res.end_time), tz
+        )
+
+        if now < res_start_datetime:
+            raise ValidationError("You cannot mark a reservation as completed before its scheduled start time.")
+
+        if now >= res_end_datetime:
+            raise ValidationError("This reservation's scheduled time has already ended.")
+
+        res.status = 'completed'
+        res.completed_at = now
+        res.is_early_completion = True
+        res.save(update_fields=['status', 'completed_at', 'is_early_completion', 'updated_at'])
+        return res
+
+

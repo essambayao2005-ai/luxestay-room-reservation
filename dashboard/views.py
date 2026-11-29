@@ -497,6 +497,7 @@ def reports(request):
         total=Count('id'),
         pending=Count('id', filter=Q(status='pending')),
         approved=Count('id', filter=Q(status='approved')),
+        completed=Count('id', filter=Q(status='completed')),
         declined=Count('id', filter=Q(status='declined')),
         cancelled=Count('id', filter=Q(status='cancelled')),
     )
@@ -562,6 +563,8 @@ def reports_export(request):
         'Status',
         'Admin Remarks',
         'Processed By',
+        'Completed At',
+        'Early Completion',
     ])
 
     for res in qs.iterator(chunk_size=200):
@@ -570,6 +573,8 @@ def reports_export(request):
         college = profile.college_department if profile else ''
         requester_name = res.requester.get_full_name() or res.requester.username
         processed_by = res.processed_by.username if res.processed_by else ''
+        completed_at_str = res.completed_at.strftime('%Y-%m-%d %H:%M') if res.completed_at else ''
+        early_str = 'Yes' if res.is_early_completion else ('No' if res.status == 'completed' else '')
 
         writer.writerow([
             _csv_safe(res.reservation_date.isoformat()),
@@ -586,6 +591,8 @@ def reports_export(request):
             _csv_safe(res.get_status_display()),
             _csv_safe(res.admin_remarks),
             _csv_safe(processed_by),
+            _csv_safe(completed_at_str),
+            _csv_safe(early_str),
         ])
 
     return response

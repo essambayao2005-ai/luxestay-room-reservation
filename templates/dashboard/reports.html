@@ -85,6 +85,7 @@
         <span class="fw-bold text-ink">Total: {{ summary.total }}</span>
         <span class="status-pill status-pending">Pending: {{ summary.pending }}</span>
         <span class="status-pill status-approved">Approved: {{ summary.approved }}</span>
+        <span class="status-pill status-completed">Completed: {{ summary.completed|default:0 }}</span>
         <span class="status-pill status-declined">Declined: {{ summary.declined }}</span>
         <span class="status-pill status-cancelled">Cancelled: {{ summary.cancelled }}</span>
       </div>
@@ -142,6 +143,11 @@
               </td>
               <td>
                 <span class="status-pill status-{{ res.status }}">{{ res.get_status_display }}</span>
+                {% if res.status == 'completed' and res.is_early_completion %}
+                <div class="text-small text-charcoal mt-1">
+                  <i class="bi bi-clock-history"></i> Early{% if res.completed_at %} ({{ res.completed_at|time:"g:i A" }}){% endif %}
+                </div>
+                {% endif %}
               </td>
               <td>
                 <span class="text-small text-ink">{{ res.admin_remarks|default:"—" }}</span>
@@ -232,6 +238,7 @@
       Total: {{ summary.total }} |
       Pending: {{ summary.pending }} |
       Approved: {{ summary.approved }} |
+      Completed: {{ summary.completed }} |
       Declined: {{ summary.declined }} |
       Cancelled: {{ summary.cancelled }}
     </div>
@@ -271,7 +278,12 @@
           </td>
           <td>{{ res.purpose }}</td>
           <td class="tabular-nums">{{ res.num_attendees }}</td>
-          <td>{{ res.get_status_display }}</td>
+          <td>
+            {{ res.get_status_display }}
+            {% if res.is_early_completion %}
+              <div style="font-size: 10px; color: #666;">Early ({% if res.completed_at %}{{ res.completed_at|date:"g:i A" }}{% endif %})</div>
+            {% endif %}
+          </td>
           <td>{{ res.admin_remarks|default:"—" }}</td>
           <td>{% if res.processed_by %}{{ res.processed_by.username }}{% else %}—{% endif %}</td>
         </tr>

@@ -674,6 +674,7 @@ class ReportsAndExportTests(TestCase):
             'total': 3,
             'pending': 1,
             'approved': 1,
+            'completed': 0,
             'declined': 1,
             'cancelled': 0,
         })

@@ -17,7 +17,7 @@ from accounts.permissions import get_user_reservation_or_404
 from .availability import current_status_map, get_board_data, get_buildings, rooms_with_status
 from .forms import ReservationForm, RoomSearchForm
 from .models import Reservation, Room
-from .services import cancel_reservation, create_reservation, update_pending_reservation
+from .services import cancel_reservation, complete_reservation, create_reservation, update_pending_reservation
 
 
 def _get_room_initials(name):
@@ -283,6 +283,18 @@ def my_reservations(request):
     paginator = Paginator(qs, 10)
     page_obj = paginator.get_page(request.GET.get('page'))
 
+    # Annotate whether approved reservations are currently active and can be completed early
+    now = timezone.localtime()
+    today = now.date()
+    current_time = now.time()
+
+    for res in page_obj.object_list:
+        res.can_complete_early = (
+            res.status == 'approved'
+            and res.reservation_date == today
+            and res.start_time <= current_time < res.end_time
+        )
+
     return render(request, 'rooms/my_reservations.html', {
         'page_title': 'My Reservations',
         'page_obj': page_obj,
@@ -353,3 +365,24 @@ def reservation_cancel(request, pk):
         msg = exc.messages[0] if hasattr(exc, 'messages') and exc.messages else str(exc)
         messages.error(request, msg)
     return redirect('rooms:my_reservations')
+
+
+@login_required
+@require_POST
+def reservation_complete(request, pk):
+    """Mark an active approved reservation as completed early (POST only).
+    Returns 404 if not found or owned by another user.
+    """
+    reservation = get_user_reservation_or_404(request.user, pk)
+    try:
+        complete_reservation(reservation, request.user)
+        messages.success(
+            request,
+            f"Thank you! Your reservation for {reservation.room.name} has been marked as completed. "
+            f"The room is now available for other campus members.",
+        )
+    except ValidationError as exc:
+        msg = exc.messages[0] if hasattr(exc, 'messages') and exc.messages else str(exc)
+        messages.error(request, msg)
+    return redirect('rooms:my_reservations')
+

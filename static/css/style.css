@@ -628,7 +628,8 @@ textarea:focus-visible,
 }
 
 .status-available,
-.status-approved {
+.status-approved,
+.status-completed {
   background-color: var(--status-available-bg);
   color: var(--status-available-text);
 }

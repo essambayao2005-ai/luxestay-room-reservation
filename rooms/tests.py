@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.test import TestCase, RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Profile
@@ -1351,3 +1352,294 @@ class ReservePageRoomImageTests(TestCase):
                 self.assertIn(with_img_room.image.url, html_img)
         finally:
             shutil.rmtree(tmp_media, ignore_errors=True)
+
+
+class EarlyReservationCompletionTests(TestCase):
+    """Unit and integration tests for the Early Room Reservation Completion feature."""
+
+    def setUp(self):
+        self.room = Room.objects.create(
+            name='Test Lab 1', building='CCS Building', room_type='laboratory', capacity=40
+        )
+        # Create users for all three roles: student, student_organization, faculty
+        self.student = User.objects.create_user(username='student_user', password='pass')
+        Profile.objects.create(user=self.student, user_type='student', college_department='CS')
+
+        self.org_user = User.objects.create_user(username='org_user', password='pass')
+        Profile.objects.create(user=self.org_user, user_type='student_organization', college_department='Student Council')
+
+        self.faculty = User.objects.create_user(username='faculty_user', password='pass')
+        Profile.objects.create(user=self.faculty, user_type='faculty', college_department='Engineering')
+
+        self.other_user = User.objects.create_user(username='other_user', password='pass')
+        Profile.objects.create(user=self.other_user, user_type='student')
+
+        self.staff_user = User.objects.create_user(username='admin_user', password='pass', is_staff=True)
+
+        self.today = timezone.localdate()
+
+    def test_student_can_mark_active_approved_reservation_as_completed(self):
+        """1. Student can mark an active approved reservation as completed."""
+        # Active right now
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=30)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='CS Study Group',
+            num_attendees=10,
+            status='approved',
+        )
+
+        self.client.force_login(self.student)
+        url = reverse('rooms:reservation_complete', args=[res.pk])
+        resp = self.client.post(url)
+        self.assertRedirects(resp, reverse('rooms:my_reservations'))
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+        self.assertTrue(res.is_early_completion)
+        self.assertIsNotNone(res.completed_at)
+        self.assertEqual(res.start_time, start)
+        self.assertEqual(res.end_time, end)
+
+    def test_student_organization_can_mark_active_approved_reservation_as_completed(self):
+        """2. Student Organization can mark an active approved reservation as completed."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=15)).time()
+        end = (now + datetime.timedelta(hours=2)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.org_user,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Org Officer Meeting',
+            num_attendees=15,
+            status='approved',
+        )
+
+        self.client.force_login(self.org_user)
+        url = reverse('rooms:reservation_complete', args=[res.pk])
+        resp = self.client.post(url)
+        self.assertRedirects(resp, reverse('rooms:my_reservations'))
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+        self.assertTrue(res.is_early_completion)
+        self.assertIsNotNone(res.completed_at)
+
+    def test_faculty_can_mark_active_approved_reservation_as_completed(self):
+        """3. Faculty can mark an active approved reservation as completed."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=20)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.faculty,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Consultation Hour',
+            num_attendees=5,
+            status='approved',
+        )
+
+        self.client.force_login(self.faculty)
+        url = reverse('rooms:reservation_complete', args=[res.pk])
+        resp = self.client.post(url)
+        self.assertRedirects(resp, reverse('rooms:my_reservations'))
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'completed')
+        self.assertTrue(res.is_early_completion)
+
+    def test_completion_confirmation_modal_appears_in_my_reservations_html(self):
+        """4 & 5. The completion button and confirmation modal appear for active approved reservations."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=10)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Workshop',
+            num_attendees=10,
+            status='approved',
+        )
+
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse('rooms:my_reservations'))
+        self.assertEqual(resp.status_code, 200)
+        content = resp.content.decode()
+
+        self.assertIn('Mark as Completed', content)
+        self.assertIn(f'completeModal{res.pk}', content)
+        self.assertIn('Complete Room Usage Early', content)
+        self.assertIn('Are you sure you have finished using', content)
+        self.assertIn('Confirm Completion', content)
+
+    def test_other_users_cannot_complete_someone_elses_reservation(self):
+        """11. Other users cannot complete someone else's reservation (returns 404)."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=10)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Student Event',
+            num_attendees=10,
+            status='approved',
+        )
+
+        self.client.force_login(self.other_user)
+        url = reverse('rooms:reservation_complete', args=[res.pk])
+        resp = self.client.post(url)
+        self.assertEqual(resp.status_code, 404)
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'approved')
+        self.assertFalse(res.is_early_completion)
+
+    def test_already_completed_and_cancelled_cannot_be_completed_again(self):
+        """12. Already completed and cancelled reservations cannot be completed again."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=10)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        # Completed reservation
+        res_comp = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Done Event',
+            num_attendees=10,
+            status='completed',
+            completed_at=now,
+            is_early_completion=True,
+        )
+
+        # Cancelled reservation
+        res_canc = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Cancelled Event',
+            num_attendees=10,
+            status='cancelled',
+        )
+
+        self.client.force_login(self.student)
+
+        # Attempt to complete already completed
+        resp1 = self.client.post(reverse('rooms:reservation_complete', args=[res_comp.pk]))
+        self.assertRedirects(resp1, reverse('rooms:my_reservations'))
+
+        # Attempt to complete cancelled
+        resp2 = self.client.post(reverse('rooms:reservation_complete', args=[res_canc.pk]))
+        self.assertRedirects(resp2, reverse('rooms:my_reservations'))
+
+    def test_cannot_complete_before_scheduled_start_time(self):
+        """8. Cannot complete before scheduled start time."""
+        now = timezone.localtime()
+        # Future time today
+        future_start = (now + datetime.timedelta(hours=1)).time()
+        future_end = (now + datetime.timedelta(hours=3)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=future_start,
+            end_time=future_end,
+            purpose='Future Event',
+            num_attendees=10,
+            status='approved',
+        )
+
+        self.client.force_login(self.student)
+        resp = self.client.post(reverse('rooms:reservation_complete', args=[res.pk]))
+        self.assertRedirects(resp, reverse('rooms:my_reservations'))
+
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'approved')
+        self.assertFalse(res.is_early_completion)
+
+    def test_room_becomes_available_after_early_completion_in_availability(self):
+        """9 & 10. Room becomes available for the remaining time when marked completed."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=30)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.student,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='CS Class',
+            num_attendees=20,
+            status='approved',
+        )
+
+        # Before completion: current_status is "In use until ..."
+        status_before = current_status(self.room, now=now)
+        self.assertIn("In use until", status_before)
+
+        # Mark completed early
+        from rooms.services import complete_reservation
+        complete_reservation(res, self.student)
+
+        # After completion: current_status is "Free now"
+        status_after = current_status(self.room, now=now)
+        self.assertEqual(status_after, "Free now")
+
+    def test_admin_reservation_list_and_reports_reflect_completed_early(self):
+        """13. The administrative interface correctly displays early-completed reservations."""
+        now = timezone.localtime()
+        start = (now - datetime.timedelta(minutes=30)).time()
+        end = (now + datetime.timedelta(hours=1)).time()
+
+        res = Reservation.objects.create(
+            room=self.room,
+            requester=self.faculty,
+            reservation_date=self.today,
+            start_time=start,
+            end_time=end,
+            purpose='Completed Early Lecture',
+            num_attendees=10,
+            status='completed',
+            completed_at=now,
+            is_early_completion=True,
+        )
+
+        self.client.force_login(self.staff_user)
+
+        # 1. Manage reservations list (History tab)
+        resp = self.client.get(reverse('dashboard:reservation_list') + '?tab=history')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('Early', resp.content.decode())
+
+        # 2. Reports
+        resp_reports = self.client.get(reverse('dashboard:reports'))
+        self.assertEqual(resp_reports.status_code, 200)
+        self.assertIn('Completed:', resp_reports.content.decode())
+

@@ -15,4 +15,5 @@ urlpatterns = [
     path('my-reservations/', views.my_reservations, name='my_reservations'),
     path('my-reservations/<int:pk>/edit/', views.reservation_edit, name='reservation_edit'),
     path('my-reservations/<int:pk>/cancel/', views.reservation_cancel, name='reservation_cancel'),
+    path('my-reservations/<int:pk>/complete/', views.reservation_complete, name='reservation_complete'),
 ]
