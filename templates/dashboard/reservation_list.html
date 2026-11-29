@@ -142,15 +142,15 @@
             </td>
             <td data-label="Actions" class="text-end td-actions">
               {% if res.status == 'pending' %}
-              <div class="table-actions-group">
+              <div class="table-actions-group flex-column align-items-stretch" style="width: 100%;">
                 <button type="button"
-                        class="btn btn-sm btn-maroon"
+                        class="btn btn-sm btn-maroon w-100"
                         data-bs-toggle="modal"
                         data-bs-target="#approveModal{{ res.pk }}">
                   <i class="bi bi-check-lg"></i> Approve
                 </button>
                 <button type="button"
-                        class="btn btn-sm btn-outline-maroon"
+                        class="btn btn-sm btn-outline-maroon w-100"
                         data-bs-toggle="modal"
                         data-bs-target="#declineModal{{ res.pk }}">
                   <i class="bi bi-x-lg"></i> Decline
