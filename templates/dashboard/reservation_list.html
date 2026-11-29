@@ -71,17 +71,17 @@
   <!-- Reservations Table -->
   {% if reservations %}
   <div class="glass-card p-0 overflow-hidden">
-    <div>
+    <div class="table-scroll-wrapper">
       <table class="custom-table responsive-table mb-0">
         <thead>
           <tr>
-            <th style="width: 14%;">Room</th>
-            <th style="width: 15%;">Date &amp; Time</th>
-            <th style="width: 18%;">Requester</th>
-            <th style="width: 19%;">Purpose</th>
-            <th style="width: 11%;">Status</th>
-            <th style="width: 11%;">Remarks</th>
-            <th class="text-end" style="width: 12%;">Actions</th>
+            <th style="width: 13%;">Room</th>
+            <th style="width: 14%;">Date &amp; Time</th>
+            <th style="width: 17%;">Requester</th>
+            <th style="width: 18%;">Purpose</th>
+            <th style="width: 10%;">Status</th>
+            <th style="width: 10%;">Remarks</th>
+            <th class="text-end" style="width: 18%; min-width: 160px;">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -142,15 +142,15 @@
             </td>
             <td data-label="Actions" class="text-end td-actions">
               {% if res.status == 'pending' %}
-              <div class="table-actions-group flex-column align-items-stretch" style="width: 100%;">
+              <div class="table-actions-group">
                 <button type="button"
-                        class="btn btn-sm btn-maroon w-100"
+                        class="btn btn-sm btn-maroon"
                         data-bs-toggle="modal"
                         data-bs-target="#approveModal{{ res.pk }}">
                   <i class="bi bi-check-lg"></i> Approve
                 </button>
                 <button type="button"
-                        class="btn btn-sm btn-outline-maroon w-100"
+                        class="btn btn-sm btn-outline-maroon"
                         data-bs-toggle="modal"
                         data-bs-target="#declineModal{{ res.pk }}">
                   <i class="bi bi-x-lg"></i> Decline

@@ -2026,6 +2026,19 @@ select.form-select {
   white-space: nowrap;
 }
 
+/* Prevent action buttons being clipped by fixed table-layout */
+.td-actions,
+.custom-table th:last-child,
+.custom-table td:last-child {
+  white-space: nowrap;
+}
+
+/* Table scroll wrapper — keeps rounded glass-card corners intact */
+.table-scroll-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media screen and (min-width: 900px) {
   .custom-table.responsive-table {
     table-layout: fixed;
