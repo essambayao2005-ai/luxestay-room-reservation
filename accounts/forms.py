@@ -127,9 +127,11 @@ class RegisterForm(UserCreationForm):
 
 
 class ProfileEditForm(forms.ModelForm):
-    """Form for editing the user's basic info (name, email) and Profile fields.
+    """Form for editing the user's basic info (name) and Profile fields.
 
-    The form is backed by Profile but we also update User fields (name, email)
+    email and user_type are intentionally excluded — they are locked after
+    registration and displayed as read-only in the template.
+    The form is backed by Profile but we also update User fields (name)
     in the view using save(commit=False) so the two records stay in sync.
     """
 
@@ -145,17 +147,11 @@ class ProfileEditForm(forms.ModelForm):
         label='Last Name',
         widget=forms.TextInput(attrs={'class': 'form-control'}),
     )
-    email = forms.EmailField(
-        required=True,
-        label='Email Address',
-        widget=forms.EmailInput(attrs={'class': 'form-control'}),
-    )
 
     class Meta:
         model = Profile
-        fields = ['user_type', 'college_department', 'contact_number']
+        fields = ['college_department', 'contact_number']
         widgets = {
-            'user_type': forms.Select(attrs={'class': 'form-select'}),
             'college_department': forms.TextInput(attrs={'class': 'form-control'}),
             'contact_number': forms.TextInput(attrs={'class': 'form-control'}),
         }
@@ -166,7 +162,6 @@ class ProfileEditForm(forms.ModelForm):
         if user:
             self.fields['first_name'].initial = user.first_name
             self.fields['last_name'].initial = user.last_name
-            self.fields['email'].initial = user.email
         self._user = user
 
     def clean_username(self):
@@ -175,19 +170,6 @@ class ProfileEditForm(forms.ModelForm):
         if User.objects.filter(username__iexact=username).exists():
             raise forms.ValidationError('A user with that username already exists.')
         return username
-
-    def clean_email(self):
-        """Reject duplicate emails, excluding the current user's own record."""
-        email = self.cleaned_data.get('email', '').strip().lower()
-        User = get_user_model()
-        qs = User.objects.filter(email__iexact=email)
-        if self._user:
-            qs = qs.exclude(pk=self._user.pk)
-        if qs.exists():
-            raise forms.ValidationError(
-                'An account with this email address already exists.'
-            )
-        return email
 
 
 class CustomAuthenticationForm(AuthenticationForm):

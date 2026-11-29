@@ -255,21 +255,55 @@ class ProfileViewTests(TestCase):
         self.assertTrue(Profile.objects.filter(user=self.no_profile_user).exists())
 
     def test_profile_edit_saves_user_and_profile(self):
-        """Posting to /accounts/profile/ updates both User and Profile fields."""
+        """Posting to /accounts/profile/ updates editable fields (name, dept, contact)."""
         self.client.login(username='profileuser', password='Str0ngP@ss!')
         self.client.post(reverse('accounts:profile'), {
             'first_name': 'Updated',
             'last_name': 'Name',
-            'email': 'updated@example.com',
-            'user_type': 'faculty',
             'college_department': 'Education Dept',
             'contact_number': '09999999999',
         })
         self.user.refresh_from_db()
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.first_name, 'Updated')
-        self.assertEqual(self.user.email, 'updated@example.com')
-        self.assertEqual(self.user.profile.user_type, 'faculty')
+        self.assertEqual(self.user.profile.college_department, 'Education Dept')
+
+    def test_email_locked_after_registration(self):
+        """POSTing a different email to profile view does NOT change the user's email."""
+        self.client.login(username='profileuser', password='Str0ngP@ss!')
+        self.client.post(reverse('accounts:profile'), {
+            'first_name': 'Profile',
+            'last_name': 'User',
+            'email': 'hacker@evil.com',          # attempt to change email
+            'college_department': 'CS Dept',
+            'contact_number': '09111111111',
+        })
+        self.user.refresh_from_db()
+        # Email must remain unchanged
+        self.assertEqual(self.user.email, 'pu@example.com')
+
+    def test_role_locked_after_registration(self):
+        """POSTing a different user_type to profile view does NOT change the role."""
+        self.client.login(username='profileuser', password='Str0ngP@ss!')
+        self.client.post(reverse('accounts:profile'), {
+            'first_name': 'Profile',
+            'last_name': 'User',
+            'user_type': 'faculty',              # attempt to change role
+            'college_department': 'CS Dept',
+            'contact_number': '09111111111',
+        })
+        self.user.profile.refresh_from_db()
+        # Role must remain 'student'
+        self.assertEqual(self.user.profile.user_type, 'student')
+
+    def test_profile_page_does_not_render_editable_email_or_role(self):
+        """The profile GET response must not contain editable email or user_type inputs."""
+        self.client.login(username='profileuser', password='Str0ngP@ss!')
+        response = self.client.get(reverse('accounts:profile'))
+        content = response.content.decode()
+        # No <input name="email"> or <select name="user_type">
+        self.assertNotIn('name="email"', content)
+        self.assertNotIn('name="user_type"', content)
 
 
 class AuthTemplateVisualTests(TestCase):

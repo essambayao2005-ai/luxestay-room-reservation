@@ -156,8 +156,9 @@ def profile(request):
 
     Uses get_or_create so users who were created outside the registration form
     (e.g. admin1 via createsuperuser) do not crash with RelatedObjectDoesNotExist.
-    The profile edit form updates both the User record (name, email) and the
-    Profile record (user_type, department, contact) in a single transaction.
+
+    email and user_type are LOCKED after registration — they are excluded from
+    the form and cannot be changed through this view, even via crafted POST data.
     """
     user = request.user
     # get_or_create so admin1 / superusers without a Profile don't crash
@@ -171,13 +172,15 @@ def profile(request):
         )
         if form.is_valid():
             with transaction.atomic():
-                # Update User fields (name, email)
+                # Update only unlocked User fields (name only — email is locked)
                 user.first_name = form.cleaned_data['first_name']
                 user.last_name = form.cleaned_data['last_name']
-                user.email = form.cleaned_data['email'].lower()
-                user.save(update_fields=['first_name', 'last_name', 'email'])
-                # Update Profile fields
-                form.save()
+                user.save(update_fields=['first_name', 'last_name'])
+                # Update Profile fields (user_type excluded — it is locked)
+                profile = form.save(commit=False)
+                # Re-assert the locked fields so POST injection has no effect
+                profile.user_type = profile_obj.user_type
+                profile.save()
 
             messages.success(request, "Your profile has been updated.")
             return redirect('accounts:profile')
