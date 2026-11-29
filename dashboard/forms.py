@@ -4,8 +4,10 @@ Handles room creation/editing with server-side image type and size validation.
 """
 
 import os
+import uuid
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
+from PIL import Image, UnidentifiedImageError
 
 from rooms.models import Reservation, Room
 
@@ -77,6 +79,23 @@ class RoomForm(forms.ModelForm):
                 'Image file is too large. Maximum allowed size is 2 MB.'
             )
 
+        # Verify actual image content with Pillow (blocks renamed text/SVG files)
+        try:
+            image.seek(0)
+            with Image.open(image) as im:
+                im.verify()
+                if im.format not in {'JPEG', 'PNG', 'WEBP'}:
+                    raise forms.ValidationError(
+                        'Invalid image format. Only JPG, PNG, and WEBP images are allowed.'
+                    )
+            image.seek(0)
+        except (UnidentifiedImageError, OSError, ValueError):
+            raise forms.ValidationError(
+                'The uploaded file is not a valid image.'
+            )
+
+        # Assign a random safe filename so user-supplied filenames never reach MEDIA_ROOT
+        image.name = f'{uuid.uuid4().hex}{ext}'
         return image
 
 

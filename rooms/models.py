@@ -68,11 +68,18 @@ class Reservation(models.Model):
     def clean(self):
         """Validation rules (FR-04). Runs automatically in forms and in Django admin."""
         errors = {}
+        now = timezone.localtime()
+        today = now.date()
+
+        if self.purpose is not None and not str(self.purpose).strip():
+            errors['purpose'] = 'Purpose cannot be blank.'
         if self.start_time and self.end_time and self.end_time <= self.start_time:
-            errors['end_time'] = 'End time must be later than the start time.'
-        if (self.reservation_date and (self._state.adding or self.status == 'pending')
-                and self.reservation_date < timezone.localdate()):
-            errors['reservation_date'] = 'The date cannot be in the past.'
+            errors['end_time'] = 'End time must be later than the start time. Overnight reservations are not supported.'
+        if self.reservation_date and (self._state.adding or self.status == 'pending'):
+            if self.reservation_date < today:
+                errors['reservation_date'] = 'The date cannot be in the past.'
+            elif self.reservation_date == today and self.start_time and self.start_time < now.time():
+                errors['start_time'] = 'Start time cannot be in the past for today.'
         if self.room_id and self.num_attendees and self.num_attendees > self.room.capacity:
             errors['num_attendees'] = f'This room only fits {self.room.capacity} people.'
         if (not errors and self.room_id and self.reservation_date and self.start_time

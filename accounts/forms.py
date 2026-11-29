@@ -109,6 +109,13 @@ class RegisterForm(UserCreationForm):
             'id': 'id_password2',
         })
 
+    def clean_username(self):
+        """Reject duplicate usernames case-insensitively (MariaDB collation is CI)."""
+        username = self.cleaned_data.get('username', '').strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('A user with that username already exists.')
+        return username
+
     def clean_email(self):
         """Reject duplicate email addresses across all User records."""
         email = self.cleaned_data.get('email', '').strip().lower()
@@ -161,6 +168,13 @@ class ProfileEditForm(forms.ModelForm):
             self.fields['last_name'].initial = user.last_name
             self.fields['email'].initial = user.email
         self._user = user
+
+    def clean_username(self):
+        """Reject duplicate usernames case-insensitively (MariaDB collation is CI)."""
+        username = self.cleaned_data.get('username', '').strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('A user with that username already exists.')
+        return username
 
     def clean_email(self):
         """Reject duplicate emails, excluding the current user's own record."""
