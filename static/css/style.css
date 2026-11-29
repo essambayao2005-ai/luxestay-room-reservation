@@ -2026,6 +2026,12 @@ select.form-select {
   white-space: nowrap;
 }
 
+@media screen and (min-width: 900px) {
+  .custom-table.responsive-table {
+    table-layout: fixed;
+  }
+}
+
 @media screen and (max-width: 899.98px) {
   .responsive-table thead {
     display: none;
