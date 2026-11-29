@@ -88,26 +88,28 @@
   <div class="sidebar-footer">
     {% if request.user.is_authenticated %}
       <div class="user-chip">
-        <div class="user-avatar-circle" title="{{ request.user.username }}">
-          {{ request.user.username|slice:":2"|upper }}
-        </div>
-        <div class="user-chip-info">
-          <div class="user-chip-name">{{ request.user.get_full_name|default:request.user.username }}</div>
-          <div class="user-chip-role">
-            {% if request.user.is_staff %}
-              Administrator
-            {% else %}
-              {# Safe profile access: Profile may not exist for all users (e.g. admin1) #}
-              {% with profile=request.user.profile %}
-                {% if profile %}
-                  {{ profile.get_user_type_display }}
-                {% else %}
-                  Requester
-                {% endif %}
-              {% endwith %}
-            {% endif %}
+        <a href="{% url 'accounts:profile' %}" class="user-chip-link" title="View / Edit Profile">
+          <div class="user-avatar-circle" title="{{ request.user.username }}">
+            {{ request.user.username|slice:":2"|upper }}
           </div>
-        </div>
+          <div class="user-chip-info">
+            <div class="user-chip-name">{{ request.user.get_full_name|default:request.user.username }}</div>
+            <div class="user-chip-role">
+              {% if request.user.is_staff %}
+                Administrator
+              {% else %}
+                {# Safe profile access: Profile may not exist for all users (e.g. admin1) #}
+                {% with profile=request.user.profile %}
+                  {% if profile %}
+                    {{ profile.get_user_type_display }}
+                  {% else %}
+                    Requester
+                  {% endif %}
+                {% endwith %}
+              {% endif %}
+            </div>
+          </div>
+        </a>
         <!-- Logout Form (POST required for CSRF protection, section 10) -->
         <form action="{% url 'accounts:logout' %}" method="post" class="m-0 p-0 d-inline">
           {% csrf_token %}

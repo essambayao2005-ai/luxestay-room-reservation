@@ -377,10 +377,32 @@ small, .text-small {
 .user-chip {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 6px 8px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.06);
+  transition: background var(--transition-fast);
+}
+
+.user-chip-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+  transition: background-color var(--transition-fast);
+}
+
+.user-chip-link:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.user-chip-link:focus-visible {
+  outline: 2px solid var(--champagne);
+  outline-offset: 1px;
 }
 
 .user-avatar-circle {
