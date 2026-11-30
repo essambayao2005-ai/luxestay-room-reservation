@@ -8,6 +8,18 @@
   <h2 class="auth-card-title">Welcome back</h2>
   <p class="auth-card-sub">Sign in to reserve campus rooms.</p>
 
+  {% if request.user.is_authenticated %}
+  <div class="custom-alert custom-alert-info mb-3" role="status">
+    <i class="bi bi-person-check-fill"></i>
+    <div>
+      Currently signed in as <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+      ({% if request.user.is_staff %}Administrator{% else %}{{ request.user.profile.get_user_type_display|default:"Requester" }}{% endif %}).
+      Signing in below will switch accounts, or
+      <a href="{% if request.user.is_staff %}{% url 'dashboard:home' %}{% else %}{% url 'rooms:room_list' %}{% endif %}" class="fw-semibold text-maroon">continue to your dashboard</a>.
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Non-field errors (e.g. wrong credentials or inactive account) -->
   {% if form.non_field_errors %}
   <div class="custom-alert custom-alert-error mb-3" role="alert">

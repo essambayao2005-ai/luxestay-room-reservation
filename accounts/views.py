@@ -35,7 +35,7 @@ def register(request):
     After a successful registration the user is logged in automatically.
     """
     if request.user.is_authenticated:
-        return redirect('/')
+        return redirect('/manage/' if request.user.is_staff else '/')
 
     if request.method == 'POST':
         form = RegisterForm(request.POST)
@@ -96,26 +96,32 @@ def register(request):
 # ---------------------------------------------------------------------------
 
 class CustomLoginView(LoginView):
-    """Django's built-in LoginView with two additions:
-    1. redirect_authenticated_user=True — already-logged-in users skip the form.
-    2. After login, staff users go to /manage/; everyone else goes to ?next or /.
-       Unsafe external ?next values are ignored (url_has_allowed_host_and_scheme).
+    """Django's built-in LoginView with role-safe account switching and redirects:
+    1. redirect_authenticated_user=False — visiting /accounts/login/ allows switching
+       accounts rather than trapping a user in a previous session.
+    2. Switching accounts flushes the old session before binding the new user.
+    3. Staff users always land on /manage/; non-staff go to safe ?next (excluding /manage/) or /.
     """
     template_name = 'accounts/login.html'
     authentication_form = CustomAuthenticationForm
-    redirect_authenticated_user = True
+    redirect_authenticated_user = False
+
+    def form_valid(self, form):
+        if self.request.user.is_authenticated:
+            logout(self.request)
+        return super().form_valid(form)
 
     def get_success_url(self):
         # Staff always land on the management dashboard
         if self.request.user.is_staff:
             return '/manage/'
 
-        # For regular users, honour a safe ?next parameter
+        # For regular users, honour a safe ?next parameter (never /manage/)
         next_url = self.request.POST.get(
             'next',
             self.request.GET.get('next', '')
         )
-        if next_url and url_has_allowed_host_and_scheme(
+        if next_url and not next_url.startswith('/manage') and url_has_allowed_host_and_scheme(
             url=next_url,
             allowed_hosts={self.request.get_host()},
             require_https=self.request.is_secure(),

@@ -344,3 +344,86 @@ class AuthTemplateVisualTests(TestCase):
         html = resp.content.decode()
         self.assertIn('data-skip-intro="1"', html)
         self.assertIn('Please enter a correct username and password', html)
+
+
+class SessionIntegrityAndRoleSwitchingTests(TestCase):
+    """Tests for server-restart session invalidation, role verification, and safe switching."""
+
+    def setUp(self):
+        self.student = User.objects.create_user(
+            username='student_sess', password='Str0ngP@ss!', is_staff=False
+        )
+        Profile.objects.create(user=self.student, user_type='student')
+
+        self.faculty = User.objects.create_user(
+            username='faculty_sess', password='Str0ngP@ss!', is_staff=False
+        )
+        Profile.objects.create(user=self.faculty, user_type='faculty')
+
+        self.staff = User.objects.create_user(
+            username='staff_sess', password='Str0ngP@ss!', is_staff=True
+        )
+
+    def test_session_expires_at_browser_close_enabled(self):
+        from django.conf import settings
+        self.assertTrue(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
+
+    def test_server_restart_invalidates_previous_session(self):
+        """Simulating a server restart (new SERVER_BOOT_ID) logs out stale sessions."""
+        from django.test import override_settings
+
+        self.client.login(username='student_sess', password='Str0ngP@ss!')
+        self.assertIn('_auth_user_id', self.client.session)
+
+        # Normal request before restart stays authenticated
+        resp1 = self.client.get(reverse('accounts:profile'))
+        self.assertEqual(resp1.status_code, 200)
+
+        # Simulate server restart with a new SERVER_BOOT_ID
+        with override_settings(SERVER_BOOT_ID='restarted-server-boot-id'):
+            resp2 = self.client.get(reverse('accounts:profile'))
+            # Should be logged out and redirected to login
+            self.assertEqual(resp2.status_code, 302)
+            self.assertIn('/accounts/login/', resp2['Location'])
+            self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_role_change_in_db_invalidates_stale_session(self):
+        """If a user's staff status or role changes in DB, their stale session is invalidated."""
+        self.client.login(username='student_sess', password='Str0ngP@ss!')
+        self.assertEqual(self.client.session.get('_auth_role'), 'student')
+
+        # Promote or change role externally
+        self.student.is_staff = True
+        self.student.save(update_fields=['is_staff'])
+
+        resp = self.client.get(reverse('accounts:profile'))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/accounts/login/', resp['Location'])
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_authenticated_user_can_visit_login_and_switch_to_another_role(self):
+        """Visiting /accounts/login/ while signed in allows switching to another account."""
+        self.client.login(username='student_sess', password='Str0ngP@ss!')
+
+        # Login page is accessible (not trapped in redirect loop) and shows current user
+        get_resp = self.client.get(reverse('accounts:login'))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertIn('student_sess', get_resp.content.decode())
+
+        # Submit login as faculty
+        post_resp = self.client.post(reverse('accounts:login'), {
+            'username': 'faculty_sess',
+            'password': 'Str0ngP@ss!',
+        })
+        self.assertRedirects(post_resp, '/', fetch_redirect_response=False)
+        self.assertEqual(self.client.session.get('_auth_user_id'), str(self.faculty.pk))
+        self.assertEqual(self.client.session.get('_auth_role'), 'faculty')
+
+    def test_non_staff_with_manage_next_url_redirects_to_root(self):
+        """A non-staff user logging in with ?next=/manage/ is NOT sent to /manage/."""
+        resp = self.client.post(reverse('accounts:login') + '?next=/manage/reservations/', {
+            'username': 'faculty_sess',
+            'password': 'Str0ngP@ss!',
+            'next': '/manage/reservations/',
+        })
+        self.assertRedirects(resp, '/', fetch_redirect_response=False)
