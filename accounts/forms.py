@@ -135,7 +135,7 @@ class RegisterForm(UserCreationForm):
         email = validate_gmail_address(self.cleaned_data.get('email'))
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError(
-                'An account with this Gmail address already exists.'
+                'An account with this Email address already exists.'
             )
         return email
 
