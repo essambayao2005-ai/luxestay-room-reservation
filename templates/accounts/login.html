@@ -55,12 +55,7 @@
 
     <!-- Password with show/hide toggle -->
     <div class="mb-4 auth-stagger-row" style="--row-index: 1;">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <label for="{{ form.password.id_for_label }}" class="form-label fw-semibold mb-0">Password</label>
-        <a href="{% url 'accounts:forgot_password' %}" class="text-small text-maroon fw-semibold text-decoration-none">
-          Forgot password?
-        </a>
-      </div>
+      <label for="{{ form.password.id_for_label }}" class="form-label fw-semibold">Password</label>
       <div class="input-pw-wrapper">
         <input
           type="password"
@@ -78,6 +73,11 @@
       {% if form.password.errors %}
       <div class="text-danger mt-1" style="font-size:13px;">{{ form.password.errors|join:", " }}</div>
       {% endif %}
+      <div class="text-end mt-2">
+        <a href="{% url 'accounts:forgot_password' %}" class="text-small text-maroon fw-semibold text-decoration-none">
+          Forgot password?
+        </a>
+      </div>
     </div>
 
     <div class="auth-stagger-row" style="--row-index: 2;">

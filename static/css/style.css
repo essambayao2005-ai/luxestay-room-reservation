@@ -1701,6 +1701,10 @@ textarea:focus-visible,
   min-height: 44px;
 }
 
+.auth-card .form-select {
+  width: 100%;
+}
+
 /* Fixed @gmail.com suffix input group (inside single shared container) */
 .gmail-input-group {
   display: flex;
