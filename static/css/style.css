@@ -1701,6 +1701,52 @@ textarea:focus-visible,
   min-height: 44px;
 }
 
+/* Fixed @gmail.com suffix input group */
+.gmail-input-group {
+  display: flex;
+  align-items: stretch;
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid #ced4da;
+  border-radius: 12px;
+  min-height: 44px;
+  overflow: hidden;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.gmail-input-group:focus-within {
+  border-color: var(--maroon);
+  box-shadow: 0 0 0 0.2rem rgba(108, 17, 36, 0.15);
+}
+
+.gmail-input-group.is-invalid {
+  border-color: var(--bs-form-invalid-border-color, #dc3545);
+}
+
+.gmail-local-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding-right: 6px;
+}
+
+.gmail-suffix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  background-color: rgba(15, 23, 42, 0.06);
+  border-left: 1px solid rgba(15, 23, 42, 0.08);
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
 .input-pw-wrapper {
   position: relative;
 }

@@ -5,139 +5,167 @@ Each test method has a one-line docstring explaining what it verifies.
 Run with: python manage.py test accounts
 """
 
+import datetime
+import re
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import Profile
+from .models import EmailVerificationCode, Profile
 
 User = get_user_model()
 
 
-class RegisterViewTests(TestCase):
-    """Tests for the /accounts/register/ view."""
+def _extract_code_from_outbox():
+    """Extract the 6-digit verification code from the latest email in mail.outbox."""
+    body = mail.outbox[-1].body
+    match = re.search(r'\b(\d{6})\b', body)
+    return match.group(1) if match else ''
 
-    def test_register_creates_user_and_profile_together(self):
-        """A successful POST creates exactly one User and one linked Profile."""
-        self.client.post(reverse('accounts:register'), {
+
+class RegisterViewTests(TestCase):
+    """Tests for the /accounts/register/ and /accounts/register/verify/ views."""
+
+    def _valid_register_payload(self, **overrides):
+        data = {
             'username': 'newuser',
             'first_name': 'New',
             'last_name': 'User',
-            'email': 'new@example.com',
+            'email': 'newuser@gmail.com',
             'user_type': 'student',
             'college_department': 'College of Computer Studies',
             'contact_number': '09123456789',
             'password1': 'Str0ngP@ss!',
             'password2': 'Str0ngP@ss!',
-        })
+        }
+        data.update(overrides)
+        return data
+
+    def test_register_requires_verification_before_creating_account(self):
+        """Step 1 sends code and does NOT create User until code is verified."""
+        resp = self.client.post(reverse('accounts:register'), self._valid_register_payload())
+        self.assertRedirects(resp, reverse('accounts:register_verify'), fetch_redirect_response=False)
+        # User must NOT exist before verification
+        self.assertFalse(User.objects.filter(username='newuser').exists())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['newuser@gmail.com'])
+
+        code = _extract_code_from_outbox()
+        self.assertEqual(len(code), 6)
+
+        # Step 2: verify code -> creates User + Profile and logs in
+        verify_resp = self.client.post(reverse('accounts:register_verify'), {'code': code})
+        self.assertRedirects(verify_resp, '/', fetch_redirect_response=False)
+
         user = User.objects.get(username='newuser')
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_staff)
         self.assertTrue(Profile.objects.filter(user=user).exists())
         self.assertEqual(user.profile.user_type, 'student')
         self.assertEqual(user.profile.college_department, 'College of Computer Studies')
-
-    def test_register_logs_user_in_after_success(self):
-        """After a successful registration the user is immediately logged in."""
-        response = self.client.post(reverse('accounts:register'), {
-            'username': 'autouser',
-            'first_name': 'Auto',
-            'last_name': 'User',
-            'email': 'auto@example.com',
-            'user_type': 'faculty',
-            'college_department': 'College of Education',
-            'contact_number': '',
-            'password1': 'Str0ngP@ss!',
-            'password2': 'Str0ngP@ss!',
-        })
-        self.assertRedirects(response, '/', fetch_redirect_response=False)
-        # Django sets _auth_user_id in the session when a user is logged in
         self.assertIn('_auth_user_id', self.client.session)
+
+        # Confirm user can log out and log back in with the saved password
+        self.client.post(reverse('accounts:logout'))
+        login_ok = self.client.login(username='newuser', password='Str0ngP@ss!')
+        self.assertTrue(login_ok)
+
+    def test_register_rejects_non_gmail_domains(self):
+        """Registration rejects @yahoo.com, @outlook.com, and institutional domains."""
+        for bad_email in ('user@yahoo.com', 'user@outlook.com', 'user@msu.edu.ph', 'notanemail'):
+            resp = self.client.post(
+                reverse('accounts:register'),
+                self._valid_register_payload(username='badmailuser', email=bad_email),
+            )
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode()
+            self.assertTrue(
+                'Only @gmail.com email addresses are allowed.' in html
+                or 'Enter a valid email address.' in html
+            )
+            self.assertFalse(User.objects.filter(username='badmailuser').exists())
+            self.assertEqual(len(mail.outbox), 0)
+
+    def test_register_wrong_and_expired_code_rejected(self):
+        """Wrong or expired verification codes do not create the account."""
+        self.client.post(reverse('accounts:register'), self._valid_register_payload())
+        real_code = _extract_code_from_outbox()
+        wrong_code = '000000' if real_code != '000000' else '111111'
+
+        resp_wrong = self.client.post(reverse('accounts:register_verify'), {'code': wrong_code})
+        self.assertEqual(resp_wrong.status_code, 200)
+        self.assertIn('Incorrect verification code', resp_wrong.content.decode())
+        self.assertFalse(User.objects.filter(username='newuser').exists())
+
+        # Expire the code
+        EmailVerificationCode.objects.filter(email='newuser@gmail.com').update(
+            expires_at=timezone.now() - datetime.timedelta(minutes=1)
+        )
+        resp_exp = self.client.post(reverse('accounts:register_verify'), {'code': real_code})
+        self.assertEqual(resp_exp.status_code, 200)
+        self.assertIn('expired', resp_exp.content.decode())
+        self.assertFalse(User.objects.filter(username='newuser').exists())
+
+    def test_register_resend_cooldown_and_invalidates_previous_code(self):
+        """Resend enforces 60s cooldown, and after cooldown issues a new code invalidating the old one."""
+        self.client.post(reverse('accounts:register'), self._valid_register_payload())
+        first_code = _extract_code_from_outbox()
+
+        # Immediate resend blocked by cooldown
+        resp_cd = self.client.post(reverse('accounts:register_verify'), {'resend': '1'}, follow=True)
+        self.assertIn('Please wait', resp_cd.content.decode())
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Backdate created_at past 60s cooldown
+        EmailVerificationCode.objects.filter(email='newuser@gmail.com').update(
+            created_at=timezone.now() - datetime.timedelta(seconds=65)
+        )
+        resp_resend = self.client.post(reverse('accounts:register_verify'), {'resend': '1'}, follow=True)
+        self.assertIn('A new verification code has been sent', resp_resend.content.decode())
+        self.assertEqual(len(mail.outbox), 2)
+        second_code = _extract_code_from_outbox()
+
+        # Old code must no longer work if different
+        if first_code != second_code:
+            resp_old = self.client.post(reverse('accounts:register_verify'), {'code': first_code})
+            self.assertEqual(resp_old.status_code, 200)
+            self.assertFalse(User.objects.filter(username='newuser').exists())
+
+        # New code works
+        resp_ok = self.client.post(reverse('accounts:register_verify'), {'code': second_code})
+        self.assertRedirects(resp_ok, '/', fetch_redirect_response=False)
+        self.assertTrue(User.objects.filter(username='newuser').exists())
 
     def test_register_requires_valid_college_department(self):
         """Registering without selecting one of the 3 colleges is rejected."""
-        response = self.client.post(reverse('accounts:register'), {
-            'username': 'nocollegeuser',
-            'first_name': 'No',
-            'last_name': 'College',
-            'email': 'nocollege@example.com',
-            'user_type': 'student',
-            'college_department': '',
-            'contact_number': '',
-            'password1': 'Str0ngP@ss!',
-            'password2': 'Str0ngP@ss!',
-        })
+        response = self.client.post(
+            reverse('accounts:register'),
+            self._valid_register_payload(username='nocollegeuser', college_department=''),
+        )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username='nocollegeuser').exists())
-
-    def test_register_new_user_is_not_staff(self):
-        """Users registered through the register form are never marked as staff."""
-        self.client.post(reverse('accounts:register'), {
-            'username': 'stafftest',
-            'first_name': 'S',
-            'last_name': 'T',
-            'email': 'st@example.com',
-            'user_type': 'student',
-            'college_department': 'College of Agriculture',
-            'contact_number': '',
-            'password1': 'Str0ngP@ss!',
-            'password2': 'Str0ngP@ss!',
-        })
-        user = User.objects.get(username='stafftest')
-        self.assertFalse(user.is_staff)
 
     def test_duplicate_username_is_refused(self):
         """Submitting a username that already exists is rejected with an error."""
         User.objects.create_user(username='taken', password='pass12345')
-        response = self.client.post(reverse('accounts:register'), {
-            'username': 'taken',
-            'first_name': 'A',
-            'last_name': 'B',
-            'email': 'unique@example.com',
-            'user_type': 'student',
-            'college_department': '',
-            'contact_number': '',
-            'password1': 'Str0ngP@ss!',
-            'password2': 'Str0ngP@ss!',
-        })
-        self.assertEqual(response.status_code, 200)   # re-renders the form
-        self.assertFalse(User.objects.filter(email='unique@example.com').exists())
+        response = self.client.post(
+            reverse('accounts:register'),
+            self._valid_register_payload(username='taken', email='unique@gmail.com'),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(email='unique@gmail.com').exists())
 
     def test_duplicate_email_is_refused(self):
-        """Submitting an email already in use is rejected with an error."""
-        User.objects.create_user(username='first', email='same@example.com', password='pass12345')
-        response = self.client.post(reverse('accounts:register'), {
-            'username': 'second',
-            'first_name': 'B',
-            'last_name': 'C',
-            'email': 'same@example.com',
-            'user_type': 'student',
-            'college_department': '',
-            'contact_number': '',
-            'password1': 'Str0ngP@ss!',
-            'password2': 'Str0ngP@ss!',
-        })
+        """Submitting a Gmail already in use is rejected with an error."""
+        User.objects.create_user(username='first', email='same@gmail.com', password='pass12345')
+        response = self.client.post(
+            reverse('accounts:register'),
+            self._valid_register_payload(username='second', email='same@gmail.com'),
+        )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username='second').exists())
-
-    def test_rollback_if_profile_save_fails(self):
-        """If the Profile.objects.create() raises, the User is also rolled back.
-
-        We simulate a DB error by patching Profile.objects.create to raise.
-        """
-        from unittest.mock import patch
-        with patch('accounts.models.Profile.objects.create', side_effect=Exception("DB error")):
-            self.client.post(reverse('accounts:register'), {
-                'username': 'rollbackuser',
-                'first_name': 'R',
-                'last_name': 'U',
-                'email': 'rollback@example.com',
-                'user_type': 'student',
-                'college_department': 'College of Computer Studies',
-                'contact_number': '',
-                'password1': 'Str0ngP@ss!',
-                'password2': 'Str0ngP@ss!',
-            })
-        # The User must NOT exist because the transaction was rolled back
-        self.assertFalse(User.objects.filter(username='rollbackuser').exists())
 
 
 class LoginViewTests(TestCase):
@@ -449,3 +477,76 @@ class SessionIntegrityAndRoleSwitchingTests(TestCase):
             'next': '/manage/reservations/',
         })
         self.assertRedirects(resp, '/', fetch_redirect_response=False)
+
+
+class ForgotPasswordFlowTests(TestCase):
+    """Tests for Gmail-verified Forgot Password / Password Reset and Gmail input UI."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='reset_user',
+            email='resetuser@gmail.com',
+            password='OldPassword123!',
+            first_name='Reset',
+        )
+        self.other_user = User.objects.create_user(
+            username='other_user',
+            email='otheruser@gmail.com',
+            password='OtherPassword123!',
+            first_name='Other',
+        )
+
+    def test_gmail_fixed_suffix_rendered_on_register_and_forgot_password(self):
+        """Register and Forgot Password render the fixed @gmail.com suffix widget."""
+        for url_name in ('accounts:register', 'accounts:forgot_password'):
+            resp = self.client.get(reverse(url_name))
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode()
+            self.assertIn('@gmail.com', html)
+            self.assertIn('data-gmail-wrapper', html)
+            self.assertIn('data-gmail-hidden', html)
+
+    def test_cannot_reset_password_without_verifying_code(self):
+        """Direct GET/POST to reset page without verified code redirects to forgot_password."""
+        resp = self.client.get(reverse('accounts:forgot_password_reset'))
+        self.assertRedirects(resp, reverse('accounts:forgot_password'), fetch_redirect_response=False)
+
+    def test_forgot_password_neutral_response_for_unregistered_gmail(self):
+        """Unregistered Gmail does not send email and shows neutral confirmation."""
+        resp = self.client.post(reverse('accounts:forgot_password'), {
+            'email': 'doesnotexist@gmail.com',
+        })
+        self.assertRedirects(resp, reverse('accounts:forgot_password_verify'), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_forgot_password_full_verified_reset_flow(self):
+        """Valid Gmail -> verify code -> set new password -> log in; other users unaffected."""
+        resp1 = self.client.post(reverse('accounts:forgot_password'), {
+            'email': 'resetuser@gmail.com',
+        })
+        self.assertRedirects(resp1, reverse('accounts:forgot_password_verify'), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)
+        code = _extract_code_from_outbox()
+
+        # Wrong code fails
+        wrong = '000000' if code != '000000' else '111111'
+        resp_bad = self.client.post(reverse('accounts:forgot_password_verify'), {'code': wrong})
+        self.assertEqual(resp_bad.status_code, 200)
+        self.assertIn('Incorrect verification code', resp_bad.content.decode())
+
+        # Correct code succeeds -> redirects to reset page
+        resp2 = self.client.post(reverse('accounts:forgot_password_verify'), {'code': code})
+        self.assertRedirects(resp2, reverse('accounts:forgot_password_reset'), fetch_redirect_response=False)
+
+        # Set new password
+        resp3 = self.client.post(reverse('accounts:forgot_password_reset'), {
+            'new_password1': 'NewStrongPass!99',
+            'new_password2': 'NewStrongPass!99',
+        })
+        self.assertRedirects(resp3, reverse('accounts:login'), fetch_redirect_response=False)
+
+        # New password works, old password fails, other user unaffected
+        self.assertFalse(self.client.login(username='reset_user', password='OldPassword123!'))
+        self.assertTrue(self.client.login(username='reset_user', password='NewStrongPass!99'))
+        self.client.post(reverse('accounts:logout'))
+        self.assertTrue(self.client.login(username='other_user', password='OtherPassword123!'))

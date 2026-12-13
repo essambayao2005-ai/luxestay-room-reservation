@@ -52,13 +52,16 @@ class SecurityHardeningTests(TestCase):
 
     def test_privilege_escalation_blocked_on_register_and_profile(self):
         """Extra POST fields (is_staff, is_superuser, is_active) cannot elevate privileges."""
+        import re
+        from django.core import mail
+
         self.client.post(reverse('accounts:register'), {
             'username': 'priv_esc',
             'first_name': 'P',
             'last_name': 'E',
-            'email': 'priv@msu.edu.ph',
+            'email': 'priv@gmail.com',
             'user_type': 'student',
-            'college_department': 'CCS',
+            'college_department': 'College of Computer Studies',
             'contact_number': '09123456789',
             'password1': 'Str0ngPass!99',
             'password2': 'Str0ngPass!99',
@@ -66,6 +69,8 @@ class SecurityHardeningTests(TestCase):
             'is_superuser': 'True',
             'is_active': 'False',
         })
+        code = re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+        self.client.post(reverse('accounts:register_verify'), {'code': code})
         u = User.objects.get(username='priv_esc')
         self.assertFalse(u.is_staff)
         self.assertFalse(u.is_superuser)
@@ -75,9 +80,9 @@ class SecurityHardeningTests(TestCase):
         self.client.post(reverse('accounts:profile'), {
             'first_name': 'P',
             'last_name': 'E',
-            'email': 'priv@msu.edu.ph',
+            'email': 'priv@gmail.com',
             'user_type': 'faculty',
-            'college_department': 'CCS',
+            'college_department': 'College of Computer Studies',
             'contact_number': '09123456789',
             'is_staff': 'True',
             'is_superuser': 'True',
@@ -239,15 +244,13 @@ class RobustnessAndEdgeCaseTests(TestCase):
 
     def test_case_insensitive_duplicate_username_and_email_refused(self):
         """Registering 'Maria' then 'maria' (or same email in different case) gives form error, not 500."""
-        self.client.post(reverse('accounts:register'), {
-            'username': 'Maria', 'first_name': 'Maria', 'last_name': 'C',
-            'email': 'Maria@MSU.edu', 'user_type': 'student',
-            'password1': 'Str0ngPass!99', 'password2': 'Str0ngPass!99',
-        })
-        self.client.logout()
+        User.objects.create_user(
+            username='Maria', email='maria@gmail.com', password='Str0ngPass!99'
+        )
         resp = self.client.post(reverse('accounts:register'), {
             'username': 'maria', 'first_name': 'Maria', 'last_name': 'D',
-            'email': 'maria@msu.edu', 'user_type': 'student',
+            'email': 'Maria@gmail.com', 'user_type': 'student',
+            'college_department': 'College of Computer Studies',
             'password1': 'Str0ngPass!99', 'password2': 'Str0ngPass!99',
         })
         self.assertEqual(resp.status_code, 200)

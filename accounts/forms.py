@@ -4,6 +4,7 @@ RegisterForm extends UserCreationForm so Django's built-in password
 validators and double-entry check are inherited for free.
 """
 
+import re
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
@@ -11,6 +12,23 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from .models import Profile
 
 User = get_user_model()
+
+GMAIL_LOCAL_RE = re.compile(r'^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?$')
+
+
+def validate_gmail_address(raw_email):
+    """Validate and normalize a Gmail-only email address (@gmail.com)."""
+    email = (raw_email or '').strip().lower()
+    if not email:
+        raise forms.ValidationError('Please enter your Gmail username.')
+    if '@' not in email:
+        raise forms.ValidationError('Only @gmail.com email addresses are allowed.')
+    local_part, domain = email.rsplit('@', 1)
+    if domain != 'gmail.com':
+        raise forms.ValidationError('Only @gmail.com email addresses are allowed.')
+    if '..' in local_part or not GMAIL_LOCAL_RE.match(local_part):
+        raise forms.ValidationError('Enter a valid Gmail username (letters, numbers, and dots).')
+    return f'{local_part}@gmail.com'
 
 
 class RegisterForm(UserCreationForm):
@@ -113,11 +131,11 @@ class RegisterForm(UserCreationForm):
         return username
 
     def clean_email(self):
-        """Reject duplicate email addresses across all User records."""
-        email = self.cleaned_data.get('email', '').strip().lower()
+        """Enforce @gmail.com domain and reject duplicate email addresses."""
+        email = validate_gmail_address(self.cleaned_data.get('email'))
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError(
-                'An account with this email address already exists.'
+                'An account with this Gmail address already exists.'
             )
         return email
 
@@ -189,3 +207,41 @@ class CustomAuthenticationForm(AuthenticationForm):
                 if user and not user.is_active and user.check_password(password):
                     self.confirm_login_allowed(user)
             raise
+
+
+class ForgotPasswordEmailForm(forms.Form):
+    """Step 1 of Forgot Password: Gmail-only email lookup."""
+
+    email = forms.CharField(
+        required=True,
+        label='Gmail Address',
+        widget=forms.HiddenInput(),
+    )
+
+    def clean_email(self):
+        return validate_gmail_address(self.cleaned_data.get('email'))
+
+
+class VerificationCodeForm(forms.Form):
+    """Shared 6-digit verification code entry form for registration & password reset."""
+
+    code = forms.CharField(
+        max_length=6,
+        min_length=6,
+        required=True,
+        label='Verification Code',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control text-center fw-bold fs-4',
+            'placeholder': '000000',
+            'maxlength': '6',
+            'inputmode': 'numeric',
+            'autocomplete': 'one-time-code',
+            'pattern': '[0-9]{6}',
+        }),
+    )
+
+    def clean_code(self):
+        code = (self.cleaned_data.get('code') or '').strip().replace(' ', '')
+        if not code.isdigit() or len(code) != 6:
+            raise forms.ValidationError('Please enter the 6-digit verification code.')
+        return code

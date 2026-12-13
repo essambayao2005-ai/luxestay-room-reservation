@@ -56,6 +56,14 @@
 
     <!-- Centered Frosted Glass Card -->
     <div class="auth-card {% block card_class %}auth-card--login{% endblock %}">
+      {% if messages %}
+        {% for message in messages %}
+        <div class="custom-alert {% if 'error' in message.tags %}custom-alert-error{% elif 'success' in message.tags %}custom-alert-success{% else %}custom-alert-info{% endif %} mb-3" role="alert">
+          <i class="bi {% if 'error' in message.tags %}bi-exclamation-circle-fill{% elif 'success' in message.tags %}bi-check-circle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
+          <div>{{ message }}</div>
+        </div>
+        {% endfor %}
+      {% endif %}
       {% block card_content %}{% endblock %}
     </div>
 
