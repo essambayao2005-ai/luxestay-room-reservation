@@ -57,15 +57,11 @@ class RegisterForm(UserCreationForm):
         label='User Type',
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
-    college_department = forms.CharField(
-        max_length=100,
-        required=False,
+    college_department = forms.ChoiceField(
+        choices=[('', 'Select College / Department')] + Profile.COLLEGE_CHOICES,
+        required=True,
         label='College / Department',
-        widget=forms.TextInput(attrs={
-            'class': 'form-control',
-            'placeholder': 'e.g. College of Engineering',
-            'autocomplete': 'organization',
-        }),
+        widget=forms.Select(attrs={'class': 'form-select'}),
     )
     contact_number = forms.CharField(
         max_length=20,
@@ -147,12 +143,17 @@ class ProfileEditForm(forms.ModelForm):
         label='Last Name',
         widget=forms.TextInput(attrs={'class': 'form-control'}),
     )
+    college_department = forms.ChoiceField(
+        choices=[('', 'Select College / Department')] + Profile.COLLEGE_CHOICES,
+        required=True,
+        label='College / Department',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
 
     class Meta:
         model = Profile
         fields = ['college_department', 'contact_number']
         widgets = {
-            'college_department': forms.TextInput(attrs={'class': 'form-control'}),
             'contact_number': forms.TextInput(attrs={'class': 'form-control'}),
         }
 

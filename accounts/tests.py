@@ -25,7 +25,7 @@ class RegisterViewTests(TestCase):
             'last_name': 'User',
             'email': 'new@example.com',
             'user_type': 'student',
-            'college_department': 'College of Science',
+            'college_department': 'College of Computer Studies',
             'contact_number': '09123456789',
             'password1': 'Str0ngP@ss!',
             'password2': 'Str0ngP@ss!',
@@ -33,7 +33,7 @@ class RegisterViewTests(TestCase):
         user = User.objects.get(username='newuser')
         self.assertTrue(Profile.objects.filter(user=user).exists())
         self.assertEqual(user.profile.user_type, 'student')
-        self.assertEqual(user.profile.college_department, 'College of Science')
+        self.assertEqual(user.profile.college_department, 'College of Computer Studies')
 
     def test_register_logs_user_in_after_success(self):
         """After a successful registration the user is immediately logged in."""
@@ -43,7 +43,7 @@ class RegisterViewTests(TestCase):
             'last_name': 'User',
             'email': 'auto@example.com',
             'user_type': 'faculty',
-            'college_department': '',
+            'college_department': 'College of Education',
             'contact_number': '',
             'password1': 'Str0ngP@ss!',
             'password2': 'Str0ngP@ss!',
@@ -51,6 +51,22 @@ class RegisterViewTests(TestCase):
         self.assertRedirects(response, '/', fetch_redirect_response=False)
         # Django sets _auth_user_id in the session when a user is logged in
         self.assertIn('_auth_user_id', self.client.session)
+
+    def test_register_requires_valid_college_department(self):
+        """Registering without selecting one of the 3 colleges is rejected."""
+        response = self.client.post(reverse('accounts:register'), {
+            'username': 'nocollegeuser',
+            'first_name': 'No',
+            'last_name': 'College',
+            'email': 'nocollege@example.com',
+            'user_type': 'student',
+            'college_department': '',
+            'contact_number': '',
+            'password1': 'Str0ngP@ss!',
+            'password2': 'Str0ngP@ss!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='nocollegeuser').exists())
 
     def test_register_new_user_is_not_staff(self):
         """Users registered through the register form are never marked as staff."""
@@ -60,7 +76,7 @@ class RegisterViewTests(TestCase):
             'last_name': 'T',
             'email': 'st@example.com',
             'user_type': 'student',
-            'college_department': '',
+            'college_department': 'College of Agriculture',
             'contact_number': '',
             'password1': 'Str0ngP@ss!',
             'password2': 'Str0ngP@ss!',
@@ -115,7 +131,7 @@ class RegisterViewTests(TestCase):
                 'last_name': 'U',
                 'email': 'rollback@example.com',
                 'user_type': 'student',
-                'college_department': '',
+                'college_department': 'College of Computer Studies',
                 'contact_number': '',
                 'password1': 'Str0ngP@ss!',
                 'password2': 'Str0ngP@ss!',
@@ -260,13 +276,13 @@ class ProfileViewTests(TestCase):
         self.client.post(reverse('accounts:profile'), {
             'first_name': 'Updated',
             'last_name': 'Name',
-            'college_department': 'Education Dept',
+            'college_department': 'College of Education',
             'contact_number': '09999999999',
         })
         self.user.refresh_from_db()
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.first_name, 'Updated')
-        self.assertEqual(self.user.profile.college_department, 'Education Dept')
+        self.assertEqual(self.user.profile.college_department, 'College of Education')
 
     def test_email_locked_after_registration(self):
         """POSTing a different email to profile view does NOT change the user's email."""
@@ -275,7 +291,7 @@ class ProfileViewTests(TestCase):
             'first_name': 'Profile',
             'last_name': 'User',
             'email': 'hacker@evil.com',          # attempt to change email
-            'college_department': 'CS Dept',
+            'college_department': 'College of Computer Studies',
             'contact_number': '09111111111',
         })
         self.user.refresh_from_db()
@@ -289,7 +305,7 @@ class ProfileViewTests(TestCase):
             'first_name': 'Profile',
             'last_name': 'User',
             'user_type': 'faculty',              # attempt to change role
-            'college_department': 'CS Dept',
+            'college_department': 'College of Computer Studies',
             'contact_number': '09111111111',
         })
         self.user.profile.refresh_from_db()
@@ -332,6 +348,12 @@ class AuthTemplateVisualTests(TestCase):
             'password1', 'password2',
         ):
             self.assertIn(f'name="{field}"', html)
+        for college in (
+            'College of Computer Studies',
+            'College of Education',
+            'College of Agriculture',
+        ):
+            self.assertIn(college, html)
         self.assertIn('msu_bg.jpg', html)
 
     def test_failed_login_rerenders_with_error_and_skips_intro(self):

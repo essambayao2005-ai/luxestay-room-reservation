@@ -8,6 +8,12 @@ class Profile(models.Model):
         ('faculty', 'Faculty / Instructor'),
     ]
 
+    COLLEGE_CHOICES = [
+        ('College of Computer Studies', 'College of Computer Studies'),
+        ('College of Education', 'College of Education'),
+        ('College of Agriculture', 'College of Agriculture'),
+    ]
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                 related_name='profile')
     user_type = models.CharField(max_length=20, choices=USER_TYPES, default='student')
