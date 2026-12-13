@@ -1733,10 +1733,18 @@ textarea:focus-visible,
   width: 1%;
   min-width: 0;
   border: 0 !important;
+  outline: none !important;
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 0 !important;
   padding-right: 4px;
+}
+
+.gmail-local-input:focus,
+.gmail-local-input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .gmail-suffix {
